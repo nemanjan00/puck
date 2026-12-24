@@ -76,7 +76,9 @@ GPS_OVER_FC = 1.0  # gap between the GPS and the FC's top parts
 CHG = (26.0, 17.0, 1.0)  # board L (x), W (y) from the listing; PCB thickness (MEASURE)
 CHG_PARTS = 4.0  # MEASURE: height above the PCB, incl. the USB-C receptacle
 CHG_USB_Z = 1.6  # MEASURE: receptacle centre above the PCB
-CHG_USB_Y = 0.0  # MEASURE: receptacle centre from the board's centreline (not centred on this board)
+CHG_USB_Y = 0.0  # receptacle centred on the short edge (owner's photo, +-0.2 mm)
+CHG_USB_OVERHANG = 2.0  # receptacle sticks out past the PCB edge (photo)
+CHG_USB = (8.94, 3.2)  # USB-C receptacle width, height
 
 # Battery: one 18650 with welded tabs, lying diagonally on the floor
 CELL_D = 18.6  # with heatshrink (MEASURE)
@@ -312,7 +314,9 @@ class PuckCase(Project):
 
     @property
     def _chg_x(self) -> tuple[float, float]:
-        x0 = -(F0 - RIM_IN - FC_EDGE_GAP)  # USB-C edge at the rim's inner edge, like the FC
+        # Receptacle mouth at the rim's inner edge, like the FC, so the tray
+        # still goes in past the rim; the board starts behind its overhang
+        x0 = -(F0 - RIM_IN - FC_EDGE_GAP) + CHG_USB_OVERHANG
         return x0, x0 + CHG[0]
 
     # --- lid --------------------------------------------------------------
@@ -372,7 +376,9 @@ class PuckCase(Project):
                 Box(XT30[0], XT30[1], XT30[2], align=(Align.CENTER, Align.CENTER, Align.MIN)), S.floor),
             "FC": box(S.fc_x0, S.fc_x1, -FC_Y / 2, FC_Y / 2, S.z_fc_bottom - FC_PARTS_BELOW + 0.01, S.z_fc_top)
             - self._fc_standoff_space(),
-            "charger": box(cx0, cx1, -CHG[1] / 2, CHG[1] / 2, S.z_tray_top, S.z_tray_top + CHG[2] + CHG_PARTS),
+            "charger": box(cx0, cx1, -CHG[1] / 2, CHG[1] / 2, S.z_tray_top, S.z_tray_top + CHG[2] + CHG_PARTS)
+            + box(cx0 - CHG_USB_OVERHANG, cx0 + 7.0, CHG_USB_Y - CHG_USB[0] / 2, CHG_USB_Y + CHG_USB[0] / 2,
+                  S.z_tray_top + CHG[2], S.z_tray_top + CHG[2] + CHG_USB[1]),
             "GPS": box(-GPS[0] / 2, GPS[0] / 2, -GPS[1] / 2, GPS[1] / 2, S.z_gps_bottom, S.z_lid_inner),
         }
 
