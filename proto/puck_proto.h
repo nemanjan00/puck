@@ -6,7 +6,7 @@
  *
  * - All multi-byte fields are little endian.
  * - crc is CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF) over len..payload.
- * - Over UDP every datagram carries exactly one frame.
+ * - Transports carry whole frames back to back (UDP datagrams are batched).
  *
  * Type ranges decide who handles a frame:
  *   0x00-0x3F  STM32 -> host   (sensor data, replies)
