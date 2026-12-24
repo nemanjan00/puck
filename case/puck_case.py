@@ -72,8 +72,8 @@ GPS = (20.0, 20.0, 12.4)
 GPS_CLEAR = 0.3  # per side in the cradle
 GPS_OVER_FC = 1.0  # gap between the GPS and the FC's top parts
 
-# HW-373 (TP4056 + DW01, USB-C)
-CHG = (26.0, 17.2, 1.0)  # MEASURE: board L (x), W (y), PCB thickness
+# HW-373 v1.2.1 (TP4056 + protection: 2.5 V cutoff, 3 A; pads IN, BAT, OUT; USB-C on a short end)
+CHG = (26.0, 17.0, 1.0)  # board L (x), W (y) from the listing; PCB thickness (MEASURE)
 CHG_PARTS = 4.0  # MEASURE: height above the PCB, incl. the USB-C receptacle
 CHG_USB_Z = 1.6  # MEASURE: receptacle centre above the PCB
 
