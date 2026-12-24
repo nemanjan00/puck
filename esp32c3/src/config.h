@@ -1,6 +1,6 @@
 #pragma once
 
-#define FW_VERSION 1
+#define FW_VERSION 2
 
 /*
  * UART to the STM32 (its UART4: PA0 TX, PA1 RX). On the F405 V4 these go to
