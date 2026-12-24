@@ -3,8 +3,9 @@
 A battery-powered, magnet-mounted roof puck that streams **GNSS, IMU and
 barometer** data from a car to a laptop over WiFi with accurate timestamps.
 It provides vehicle position and heading for mobile radio direction finding
-with a Dragon Labs CR-8 coherent receiver, where every degree of heading
-error is a degree of bearing error.
+with a [Dragon Labs CR-8](https://www.crowdsupply.com/dragon-labs/cr-8)
+coherent receiver, where every degree of heading error is a degree of bearing
+error.
 
 It is built from off-the-shelf drone parts:
 
@@ -20,9 +21,20 @@ ArduPilot are not used.
 ```
  M10 GNSS ──UART6──┐
  ICM-42688P ─SPI1──┤ STM32F405 ──UART4 1 Mbaud──> ESP32-C3 ──WiFi──> laptop
- DPS310 ─────I2C1──┘     │                        (UDP 4210, WebSocket /ws)
-                         └──USB CDC──> laptop (same stream, plus C3 bridge)
+ DPS310 ─────I2C1──┘     │                        (UDP 4210, WebSocket /ws, dashboard)
+                         └──USB CDC──> laptop (same stream, C3 bridge, DFU)
 ```
+
+## Status
+
+| Part | State |
+| --- | --- |
+| STM32 firmware | Running on the board. IMU (1 kHz, no gaps), barometer, status, time sync, USB streaming, DFU reboot, watchdog and fault capture verified. |
+| GNSS | Code written (baud detection, M10 configuration, UBX forwarding), not yet tested: the receiver is not soldered on yet. |
+| PPS | Code written, needs the PPS wire to R2. |
+| ESP32-C3 firmware | Builds, not yet flashed: needs one wired flash through the C3's own UART0 pads (see below). |
+| Dashboard | Working against the live board through the laptop USB bridge. |
+| CR-8 integration | Open: how its DF software takes vehicle position and heading is still to be found out. |
 
 ## Why this split
 
@@ -39,49 +51,80 @@ ArduPilot are not used.
 ## Data
 
 All data travels as framed binary messages defined in
-[`proto/puck_proto.h`](proto/puck_proto.h):
+[`proto/puck_proto.h`](proto/puck_proto.h), mirrored in
+[`web/src/utils/protocol`](web/src/utils/protocol) and
+[`tools/puck.py`](tools/puck.py):
 
 ```
 A5 5A | len u16 | type u8 | seq u8 | payload | crc16 (CCITT-FALSE over len..payload)
 ```
 
-Little endian. Over UDP, each datagram is one frame. Over WebSocket, each
-message holds one or more frames (batched every 20 ms).
+Little endian. Over UDP, each datagram is one frame. Over WebSocket and USB,
+messages carry a stream of whole frames (WebSocket batches every 20 ms).
+
+### Messages
 
 | Type | Message | Rate | Content |
 | --- | --- | --- | --- |
 | 0x01 | IMU | 200 Hz (configurable) | Mean of 1 kHz samples: gyro rad/s, accel m/s², temperature, timestamp of last sample, window length |
 | 0x02 | UBX | 10 Hz NAV-PVT, plus anything else enabled | Raw u-blox message with the arrival time of its first byte |
-| 0x03 | PPS | 1 Hz | Timestamp of the PPS edge (optional, needs the PPS wire, see below) |
-| 0x04 | STATUS | 1 Hz | Health flags, counters, battery, reset cause, last fault |
-| 0x05 | TIMESYNC | on request | Host timestamp echoed with device time, for clock offset estimation |
+| 0x03 | PPS | 1 Hz | Timestamp of the PPS edge (needs the PPS wire) |
+| 0x04 | STATUS | 1 Hz | Health flags, counters, battery, reset cause, last fault, watchdog step |
+| 0x05 | TIMESYNC | on request | Host timestamp echoed with device time |
+| 0x07 | ACK | on command | Command and result |
 | 0x08 | BARO | 16 Hz | Pressure Pa, temperature °C |
-| 0x40 | C3_STATUS | 1 Hz | WiFi mode, IP, RSSI, link counters |
+| 0x40 | C3_STATUS | 1 Hz | WiFi mode, IP, RSSI, link and UDP counters |
+| 0x41 | C3_ACK | on command | Command and result |
+| 0x43 | C3_SCAN | on request | Visible networks: RSSI, channel, security, SSID |
 
-Commands go the other way (types 0x80+ for the STM32, 0xC0+ for the C3).
+### Commands
+
+| Type | Command | Handled by | Payload |
+| --- | --- | --- | --- |
+| 0x80 | TIMESYNC | STM32 | host time u64 |
+| 0x81 | IMU_RATE | STM32 | Hz u16 (divisor of 1000) |
+| 0x82 | GPS_UBX | STM32 | raw UBX frame, passed to the receiver |
+| 0x83 | REBOOT | STM32 | 0 normal, 1 DFU |
+| 0x84 | ESP_BRIDGE | STM32 | baud u32; USB becomes a raw C3 bridge until reset |
+| 0x85 | ESP_EN | STM32 | 0 off, 1 on, 2 reset pulse |
+| 0xC0 | PING | C3 | |
+| 0xC1-0xC3 | OTA_BEGIN / DATA / END | C3 | size; offset + data; none |
+| 0xC4 | REBOOT | C3 | |
+| 0xC5 | WIFI | C3 | mode (1 AP, 2 client), ssid\0, password\0 |
+| 0xC6 | DOWNLOAD | C3 | reboot into the ROM serial bootloader |
+| 0xC7 | SCAN | C3 | |
+
+Commands for the C3 can be sent over WiFi or over the STM32's USB port, which
+relays them.
 
 IMU values are in the **sensor frame** of the ICM-42688P, not rotated to the
 board or the car. The mounting rotation is estimated on the laptop.
 
 ### Timing on the laptop
 
-1. Send TIMESYNC a few times per second and keep the samples with the
-   lowest round-trip time; they give the offset between laptop clock and
-   device clock.
+1. Send TIMESYNC a few times per second and keep the sample with the lowest
+   round-trip time; it gives the offset between laptop clock and device clock.
 2. Convert every timestamp to laptop time with that offset.
 3. Interpolate the pose to the middle of each DF integration window.
 
-The UBX arrival timestamp trails the actual GNSS epoch by the receiver's
-output latency (tens of ms, roughly constant). With the PPS wire connected,
-PPS plus `iTOW` gives the exact epoch time instead.
+### GPS time
+
+The device clock is tied to UTC through the GNSS: with the PPS wire, the PPS
+edge marks the exact second (microseconds); without it, the NAV-PVT arrival
+time is used, which trails the real epoch by the receiver's output latency
+(tens of ms). Combined with the time sync, the dashboard shows how far the
+laptop clock is from GPS time. Disciplining the laptop clock from it (feeding
+chrony from the bridge) is planned.
 
 ## Hardware notes
 
-Pins come from the Betaflight target and ArduPilot hwdef for this board.
+Pins come from the Betaflight target, the ArduPilot hwdef and the SpeedyBee
+manual for this board.
 
 | Function | STM32 pins | Board pads |
 | --- | --- | --- |
 | GNSS UART | USART6 PC6 TX / PC7 RX | T6 / R6 |
+| GNSS power | | 4V5 / G (powered from USB too) |
 | GNSS PPS (optional) | PA3 | R2 |
 | C3 link | UART4 PA0 TX / PA1 RX | internal |
 | C3 enable | PB11 (high = on) | internal |
@@ -90,21 +133,19 @@ Pins come from the Betaflight target and ArduPilot hwdef for this board.
 | Battery sense | PC0, 1:11 divider | VBAT |
 | Status LED | PC13 | blue LED |
 
-The GPS goes on the `4V5 G T6 R6` pads (bottom-left edge, with `DA CL`
-for the compass, which stays unconnected). 4V5 is powered from USB as well, so
-the GNSS works on the bench.
+The GPS goes on the `4V5 G T6 R6` pads on the bottom-left edge. Leave its
+compass (`DA CL`) unconnected.
 
-LEDs (from the SpeedyBee manual in `manuals/`): red is power, green is the C3's
-Bluetooth status in stock firmware, blue is driven by this firmware.
-
-Status LED: short blink once per second when GNSS data is flowing, fast
-blink when not, solid in C3 bridge mode.
+LEDs: red is power, green is the C3's Bluetooth status in the stock C3
+firmware, blue is driven by this firmware: a short blink once per second when
+GNSS data is flowing, fast blink when not, solid in C3 bridge mode.
 
 ### Power
 
 The board's onboard regulators need a 3S-6S input. For a 1S cell, feed a
 regulated 5 V (boost converter) into a 5 V pad, or use a USB power bank. Do
-not connect the cell to VBAT as well when feeding 5 V.
+not connect the cell to VBAT as well when feeding 5 V; the battery reading
+then shows "USB".
 
 ### Mounting
 
@@ -115,17 +156,20 @@ a tether.
 
 ## Building and flashing
 
+Host tools need Python 3 with `pyserial`.
+
 ### STM32 (PlatformIO + libopencm3)
 
+From the repository root:
+
 ```sh
-cd stm32
-pio run                                     # build
-tools/puck.py --usb /dev/ttyACM1 dfu        # reboot running firmware into DFU
-pio run -t upload                           # flash over DFU
+pio run -d stm32                                # build
+tools/puck.py --usb /dev/ttyACM1 dfu            # reboot the running firmware into DFU
+pio run -d stm32 -t upload                      # flash over DFU
 ```
 
-The first time (or if the firmware is wedged), hold BOOT while plugging in
-USB to get into DFU.
+The first time, or if the firmware is wedged, hold BOOT while plugging in USB
+to get into DFU.
 
 ### ESP32-C3 (PlatformIO + ESP-IDF)
 
@@ -136,12 +180,15 @@ cd esp32c3
 uv tool run --python 3.12 --from platformio pio run
 ```
 
-**First flash** has to go through the C3's own UART0 pads, because the STM32
-link is wired to the C3's application UART, not its ROM bootloader. Use a 3.3 V
-USB-serial adapter on C3 TX (GPIO21), RX (GPIO20) and GND, and hold GPIO9 low
-while the board powers up. Back up the stock firmware before writing:
+**First flash** has to go through the C3's own UART0 pads. The STM32 link is
+wired to the C3's application UART, not its ROM bootloader: resetting the C3
+through the STM32 bridge shows no ROM boot banner. Use a 3.3 V USB-serial
+adapter on C3 TX (GPIO21), RX (GPIO20) and GND, and hold GPIO9 low while the
+board powers up. Check the chip isn't locked and back up the stock firmware
+before writing:
 
 ```sh
+esptool --chip esp32c3 -p /dev/ttyUSB0 get-security-info
 esptool --chip esp32c3 -p /dev/ttyUSB0 read-flash 0 ALL c3_stock.bin
 uv tool run --python 3.12 --from platformio pio run -t upload --upload-port /dev/ttyUSB0
 ```
@@ -159,21 +206,23 @@ New images are marked good after 10 s of running; a crash before that rolls
 back to the previous one.
 
 The STM32 can also act as a raw USB-serial bridge to the C3
-(`tools/puck.py --usb ... bridge`, or open the port at 1500 baud). RTS/DTR
-then drive the C3 enable line like a standard auto-reset circuit. Set 1200 baud
-to leave bridge mode.
+(`tools/puck.py --usb /dev/ttyACM1 bridge`, or open the port at 1500 baud).
+The C3 UART then follows the host baud rate, and RTS/DTR drive the C3 enable
+line like a standard auto-reset circuit. Set 1200 baud to leave bridge mode.
 
 ### WiFi
 
-By default the C3 starts its own access point `puck-xxxx`, password
-`puckpuck`, at 192.168.4.1. To join an existing network instead:
+The C3 joins the network saved in its NVS. If there is none, or it can't
+join within 15 s, it starts its own access point `puck-xxxx` (password
+`puckpuck`, address 192.168.4.1).
+
+Set it up from the dashboard's WiFi panel (scan, pick a network, enter the
+password, save; the puck reboots to apply it), or from the command line:
 
 ```sh
 tools/puck.py --usb /dev/ttyACM1 c3-wifi sta "<ssid>" "<password>"
+tools/puck.py --usb /dev/ttyACM1 c3-wifi ap         # back to its own access point
 ```
-
-If that network can't be joined within 15 s, it falls back to its own access
-point.
 
 ## Using it
 
@@ -183,34 +232,61 @@ tools/puck.py --udp 192.168.4.1 monitor      # over WiFi
 tools/puck.py --usb /dev/ttyACM1 rate 400    # IMU output rate
 ```
 
-A browser dashboard is served by the C3 at `http://<puck-ip>/`: live
-telemetry tiles (speed, course, attitude, GNSS, altitude, battery, link),
-IMU and pressure plots, clock sync and GPS time, system counters, and WiFi
-setup (scan, join a network, or go back to the puck's own access point).
+### Dashboard
 
-### Dashboard development
+The C3 serves a dashboard at `http://<puck-ip>/`:
 
-The dashboard lives in `web/` (qrp, bundled with esbuild into one HTML file).
-Without the C3, a laptop-side bridge serves it with the STM32's USB stream:
+- **Telemetry tiles:** speed, course (compass), attitude, GNSS satellites and
+  fix, position accuracy, yaw rate, altitude (GNSS, or barometric without a
+  fix), battery, link rate.
+- **Panels:** IMU and pressure plots, GNSS details with a map link, clock
+  sync and GPS time, STM32 and C3 health counters with IMU rate control, and
+  WiFi setup.
+
+It lives in `web/` (qrp, bundled with esbuild into one gzipped HTML file that
+is embedded in the C3 firmware). Without the C3, a laptop-side bridge serves
+it with the STM32's USB stream:
 
 ```sh
 cd web
 yarn
 yarn build          # dist/index.html and esp32c3/www/index.html.gz
-yarn web            # http://localhost:8420, reads /dev/ttyACM1 (SERIAL_PORT, PORT)
+yarn web            # http://localhost:8420 from /dev/ttyACM1 (env: SERIAL_PORT, PORT)
+yarn test && yarn lint
 ```
 
-Rebuild the C3 firmware after `yarn build` to embed the new page.
+Rebuild the C3 firmware after `yarn build` to embed the new page. The bridge
+holds the serial port, so send commands through it (the dashboard, or its
+WebSocket) rather than with `tools/puck.py` while it runs.
+
+### Dragon Labs CR-8
+
+The CR-8 takes external 10 MHz and 1PPS references (3.3 V CMOS). How its DF
+software takes vehicle position and heading is still open; the bridge will
+output whatever it needs (NMEA, gpsd or its API).
+
+## Troubleshooting
+
+- **STATUS `fault_pc`** is the program counter of the last HardFault; resolve
+  it with `arm-none-eabi-addr2line -e stm32/.pio/build/speedybee_f405_mini/firmware.elf <pc>`.
+- **STATUS `wdg_cp`** is the main loop step that was running when the
+  watchdog last reset the board (1 USB, 2 USB input, 3 C3 input, 4 GNSS,
+  5 IMU, 6 baro, 7 status).
+- **`reset`** is `RCC_CSR >> 24`: 0x04 pin, 0x08 power-on, 0x10 software,
+  0x20 watchdog.
+- **Fast-blinking blue LED** means no GNSS data: check the receiver wiring
+  and power; STATUS `gps_baud` shows the baud rate being probed.
 
 ## Layout
 
 ```
-proto/     wire protocol shared by all three sides
+proto/     wire protocol shared by all sides
 stm32/     STM32F405 firmware (libopencm3)
-esp32c3/   ESP32-C3 firmware (ESP-IDF)
-web/      dashboard and laptop-side USB to WebSocket bridge (Node)
-tools/    host tools
-ref/       local reference material (Betaflight, ArduPilot, backups), not in git
+esp32c3/   ESP32-C3 firmware (ESP-IDF); www/ holds the built dashboard
+web/       dashboard and laptop-side USB to WebSocket bridge (Node)
+tools/     host tools
+manuals/   board manual, not in git
+ref/       local reference material (Betaflight, ArduPilot, qrp, backups), not in git
 ```
 
 The Betaflight flash backup in `ref/betaflight_flash_backup.bin` restores the
