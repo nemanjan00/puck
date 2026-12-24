@@ -48,7 +48,7 @@ h3 { font-size: 12px; color: var(--muted); margin: 14px 0 6px; font-weight: 600;
 .conn.open { background: color-mix(in srgb, var(--ok) 25%, transparent); color: var(--ok); }
 .conn.closed { background: color-mix(in srgb, var(--bad) 25%, transparent); color: var(--bad); }
 
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
 .tile {
 	background: var(--tile);
 	border: 1px solid var(--line);
@@ -85,7 +85,7 @@ h3 { font-size: 12px; color: var(--muted); margin: 14px 0 6px; font-weight: 600;
 .horizon-line { stroke: #fff; stroke-width: 1.5; }
 .aircraft { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
-.panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 12px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
 .field { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
 .field .label { color: var(--muted); }
@@ -133,6 +133,23 @@ input {
 .networks .ssid { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .join { display: flex; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .map { display: inline-block; margin-top: 8px; color: var(--accent); }
+
+/* Phones: two tiles per row, tighter type; the instruments sit side by side */
+@media (max-width: 520px) {
+	main { padding: 10px 16px 24px; }
+	header { gap: 8px 12px; }
+	.tiles { gap: 8px; }
+	.tile { min-height: 88px; padding: 8px 10px; }
+	.tile-value { font-size: 26px; }
+	.tile-unit { font-size: 12px; margin-left: 4px; }
+	.tile-sub { font-size: 11px; }
+	.instrument { grid-row: span 1; }
+	.dial { max-width: 150px; margin: 2px 0; }
+	.panel { padding: 10px 12px; }
+	.field { font-size: 13px; }
+	.field .value { min-width: 0; overflow-wrap: anywhere; }
+	.networks li { flex-direction: column; gap: 2px; }
+}
 </style>
 </head>
 <body>
