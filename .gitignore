@@ -7,3 +7,4 @@ sdkconfig.*
 __pycache__/
 *.bin
 compile_commands.json
+manuals/

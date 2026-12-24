@@ -90,7 +90,12 @@ Pins come from the Betaflight target and ArduPilot hwdef for this board.
 | Battery sense | PC0, 1:11 divider | VBAT |
 | Status LED | PC13 | blue LED |
 
-Leave the M10's SDA/SCL (compass) unconnected.
+The GPS goes on the `4V5 G T6 R6` pads (bottom-left edge, with `DA CL`
+for the compass, which stays unconnected). 4V5 is powered from USB as well, so
+the GNSS works on the bench.
+
+LEDs (from the SpeedyBee manual in `manuals/`): red is power, green is the C3's
+Bluetooth status in stock firmware, blue is driven by this firmware.
 
 Status LED: short blink once per second when GNSS data is flowing, fast
 blink when not, solid in C3 bridge mode.
