@@ -153,7 +153,16 @@ FIT_TEST_H = 18.0
 TRAY_T = 2.0
 STANDOFF = 1.5  # seats for the M2 screws; the grommets lift the board off them
 LEDGE_DEPTH = 6.0
-LEDGE_ANGLES = (90, 180, 270)  # none at +x: it would hang over the step-up
+LEDGE_ANGLES = (0, 90, 180, 270)  # the step-up now lies in the diagonal, not under +x
+LEDGE_W = 16.0
+# Locating pegs on the +x/-x ledges, in notches in the tray edge: the tray is
+# 2.6 mm smaller than the wall all round (it passes the rim), so without them
+# it could slide off its ledges. Both print without supports.
+PEG_ANGLES = (0, 180)
+PEG_D = 2.5
+PEG_H = 2.0
+PEG_IN = 4.5  # peg centre from the wall
+PEG_CLEAR = 0.25
 TRAY_SCREW_ANGLES = (90, 270)  # M2 into pilots in these ledges
 TRAY_CLEAR = 0.4  # tray outline inside the rim opening
 M2_PILOT = 1.6  # M2 cuts its thread in PETG (as in the cad repo's saleae case)
@@ -258,9 +267,13 @@ class PuckCase(Project):
             boss = Pos(0, 0, z_wall) * extrude(boss_outline(a), S.z_split - z_wall)
             part += (boss - below) & extrude(profile(0.1), S.z_split)
 
-        # Ledges for the tray, 45° underneath
+        # Ledges for the tray, 45° underneath; pegs locate the tray on two of them
         for a in LEDGE_ANGLES:
             part += self._ledge(a)
+        for a in PEG_ANGLES:
+            r_wall = F0 if abs(math.cos(math.radians(a))) > 0.99 else R0
+            part += polar(r_wall - PEG_IN, a, S.z_tray) * Cylinder(
+                PEG_D / 2, PEG_H, align=(Align.CENTER, Align.CENTER, Align.MIN))
 
         # O-ring groove in the rim's top face
         part -= Pos(0, 0, S.z_split - GROOVE_DEPTH) * extrude(band(GROOVE_D0, GROOVE_D1), GROOVE_DEPTH + 1)
@@ -325,7 +338,7 @@ class PuckCase(Project):
     def _ledge(self, angle: float) -> Part:
         """Gusset against the wall: flat top at the tray's underside, 2 mm
         straight, then a 45° underside back to the wall (no supports)."""
-        width = 10.0
+        width = LEDGE_W
         d = LEDGE_DEPTH
         section = Polygon((0, 0), (-d, 0), (-d, -2), (0, -2 - d), align=None)  # x inward, y = z
         block = extrude(Plane.XZ * section, width / 2, both=True)
@@ -368,6 +381,15 @@ class PuckCase(Project):
         # Wire passes: battery to charger, step-up to FC
         part -= box(cx1 + 2.5, cx1 + 8.5, -6, 6, S.z_tray - 1, S.z_tray_top + 1)
         part -= box(S.fc_x0 + 6, S.fc_x0 + 18, FC_Y / 2 + 1.5, FC_Y / 2 + 5.5, S.z_tray - 1, S.z_tray_top + 1)
+
+        # Notches for the locating pegs, open toward the wall
+        for a in PEG_ANGLES:
+            r_wall = F0 if abs(math.cos(math.radians(a))) > 0.99 else R0
+            w = PEG_D + 2 * PEG_CLEAR
+            inner = r_wall - PEG_IN - w / 2  # notch ends just past the peg's inner side
+            notch = Pos(inner, -w / 2, S.z_tray - 1) * Box(10, w, TRAY_T + 2,
+                                                              align=(Align.MIN, Align.MIN, Align.MIN))
+            part -= Rot(0, 0, a) * notch
 
         # M2 clearance into the ledges
         for a in TRAY_SCREW_ANGLES:

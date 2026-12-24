@@ -11,7 +11,7 @@ Three prints:
 | Part | What it holds | Print |
 | --- | --- | --- |
 | `puck_case` (base) | 18650 lying diagonally on the floor, DC-DC and XT30 in the triangles beside it, magnets underneath, BMS USB-C opening, switch, vent, O-ring groove, 4 M3 inserts | upright, floor on the bed |
-| `puck_case_tray` | FC on four M2 standoffs, BMS (TP4056 + DW01, HW-373) between rails with its USB-C at the -x flat | flat, standoffs up |
+| `puck_case_tray` | FC on four M2 standoffs, BMS (TP4056 + DW01, HW-373) between rails with its USB-C at the -x flat; rests on four ledges, located by two pegs in edge notches, held by two M2 screws | flat, standoffs up |
 | `puck_case_fittest_rim` | fit test: the base's top 18 mm (rim, groove, insert bosses, charging port) | print with the lid first: inserts, O-ring, skirt fit, screws |
 | `puck_case_tpu_gasket` | TPU lid gasket, 2.0 x 2.0 mm, replaces the O-ring cord | TPU 95A, flat |
 | `puck_case_tpu_usb_plug` | TPU stopper for the charging port, flange and pull tab with a lanyard hole | TPU 95A, flange down |
