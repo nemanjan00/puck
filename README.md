@@ -40,8 +40,8 @@ ArduPilot are not used.
 
 ## Build
 
-Prototyped in a day (2026-12-24): parts in the morning, an assembled puck
-streaming over WiFi in the evening.
+About 6 hours from idea to an assembled, programmed puck (2026-12-24):
+firmware for both chips, dashboard, printed case, streaming over WiFi.
 
 | | |
 | --- | --- |
