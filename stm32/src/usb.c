@@ -156,6 +156,7 @@ static ring_t tx = RING_INIT(tx_storage);
 
 static volatile int configured;
 static volatile int rx_nak;
+static volatile int tx_busy;
 static int dtr, rts;
 static struct usb_cdc_line_coding coding = {
 	.dwDTERate = 115200,
@@ -205,10 +206,39 @@ static void rx_cb(usbd_device *d, uint8_t ep)
 	}
 }
 
+static void tx_kick(void)
+{
+	if (!configured || tx_busy)
+		return;
+	uint32_t used = ring_used(&tx);
+	if (!used)
+		return;
+	uint8_t pkt[PKT];
+	uint32_t n = used < PKT ? used : PKT;
+	for (uint32_t i = 0; i < n; i++)
+		pkt[i] = tx.buf[(tx.tail + i) & tx.mask];
+	if (usbd_ep_write_packet(dev, EP_IN, pkt, (uint16_t)n)) {
+		tx.tail += n;
+		tx_busy = 1;
+	}
+}
+
+/*
+ * The next packet is only queued from here. libopencm3 sets SNAK on the
+ * endpoint just before calling this, so writing any earlier (from the main
+ * loop, right after the transfer finished) gets the fresh packet NAKed forever.
+ */
+static void tx_done_cb(usbd_device *d, uint8_t ep)
+{
+	tx_busy = 0;
+	tx_kick();
+}
+
 static void set_config_cb(usbd_device *d, uint16_t wValue)
 {
+	tx_busy = 0;
 	usbd_ep_setup(d, EP_OUT, USB_ENDPOINT_ATTR_BULK, PKT, rx_cb);
-	usbd_ep_setup(d, EP_IN, USB_ENDPOINT_ATTR_BULK, PKT, NULL);
+	usbd_ep_setup(d, EP_IN, USB_ENDPOINT_ATTR_BULK, PKT, tx_done_cb);
 	usbd_ep_setup(d, EP_NOTIF, USB_ENDPOINT_ATTR_INTERRUPT, 16, NULL);
 	usbd_register_control_callback(d, USB_REQ_TYPE_CLASS | USB_REQ_TYPE_INTERFACE,
 		USB_REQ_TYPE_TYPE | USB_REQ_TYPE_RECIPIENT, control_cb);
@@ -218,6 +248,7 @@ static void set_config_cb(usbd_device *d, uint16_t wValue)
 static void reset_cb(void)
 {
 	configured = 0;
+	tx_busy = 0;
 	dtr = rts = 0;
 }
 
@@ -249,18 +280,7 @@ void usb_poll(void)
 		usbd_ep_nak_set(dev, EP_OUT, 0);
 	}
 
-	if (!configured)
-		return;
-
-	uint32_t used = ring_used(&tx);
-	if (!used)
-		return;
-	uint8_t pkt[PKT];
-	uint32_t n = used < PKT ? used : PKT;
-	for (uint32_t i = 0; i < n; i++)
-		pkt[i] = tx.buf[(tx.tail + i) & tx.mask];
-	if (usbd_ep_write_packet(dev, EP_IN, pkt, (uint16_t)n))
-		tx.tail += n;
+	tx_kick();
 }
 
 size_t usb_write(const uint8_t *data, size_t len)

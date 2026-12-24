@@ -1,0 +1,23 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+void net_init(void);
+
+/* Sends one frame to every UDP client, and queues it for WebSocket clients */
+void net_broadcast(const uint8_t *frame, size_t len);
+
+/* Frame handling shared by UDP and WebSocket input */
+void net_handle_input(const uint8_t *data, size_t len);
+
+uint8_t net_wifi_mode(void);
+uint32_t net_ip(void);
+int8_t net_rssi(void);
+uint8_t net_clients(void);
+uint32_t net_udp_tx(void);
+uint32_t net_udp_drops(void);
+uint32_t net_udp_rx(void);
+
+/* Stores STA/AP choice in NVS; applied on the next boot */
+int net_save_wifi(uint8_t mode, const char *ssid, const char *pass);

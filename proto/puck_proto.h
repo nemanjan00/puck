@@ -121,8 +121,10 @@ typedef struct {
 	uint32_t tx_drops;
 	uint16_t vbat_mv;
 	uint16_t imu_rate_hz;
-	uint8_t reset_cause;
+	uint8_t reset_cause; /* RCC_CSR >> 24 at boot */
 	uint8_t fw_version;
+	uint32_t fault_pc;   /* PC of the last HardFault, 0 if none */
+	uint8_t last_checkpoint; /* main loop step running when the watchdog last fired */
 } puck_status_t;
 
 typedef struct {

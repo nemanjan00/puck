@@ -15,6 +15,7 @@
 #include <libopencm3/stm32/adc.h>
 #include <libopencm3/stm32/exti.h>
 #include <libopencm3/stm32/gpio.h>
+#include <libopencm3/stm32/iwdg.h>
 #include <libopencm3/stm32/pwr.h>
 #include <libopencm3/stm32/rcc.h>
 #include <libopencm3/stm32/rtc.h>
@@ -43,6 +44,16 @@ static volatile uint32_t pps_count;
 static volatile uint64_t pps_t;
 static uint32_t pps_sent;
 
+static uint32_t fault_pc;
+static uint8_t last_checkpoint;
+
+/* Backup registers survive a reset: 0 DFU request, 1 fault marker, 2 fault PC, 3 checkpoint */
+#define BKP_DFU 0
+#define BKP_FAULT 1
+#define BKP_FAULT_PC 2
+#define BKP_CHECKPOINT 3
+#define FAULT_MAGIC 0xFA017000u
+
 static puck_parser_t usb_parser;
 static puck_parser_t c3_parser;
 
@@ -57,9 +68,9 @@ static void backup_access(void)
 static void check_dfu_request(void)
 {
 	backup_access();
-	if (RTC_BKPXR(0) != DFU_MAGIC)
+	if (RTC_BKPXR(BKP_DFU) != DFU_MAGIC)
 		return;
-	RTC_BKPXR(0) = 0;
+	RTC_BKPXR(BKP_DFU) = 0;
 
 	/* Straight out of reset, clocks untouched: jump into the ROM bootloader */
 	rcc_periph_clock_enable(RCC_SYSCFG);
@@ -73,7 +84,7 @@ static void reboot(int dfu)
 {
 	if (dfu) {
 		backup_access();
-		RTC_BKPXR(0) = DFU_MAGIC;
+		RTC_BKPXR(BKP_DFU) = DFU_MAGIC;
 	}
 	/* Let the ACK leave first */
 	uint32_t t = time_us32();
@@ -86,6 +97,36 @@ static void read_reset_cause(void)
 {
 	reset_cause = (uint8_t)(RCC_CSR >> 24);
 	RCC_CSR |= RCC_CSR_RMVF;
+
+	if (RTC_BKPXR(BKP_FAULT) == FAULT_MAGIC)
+		fault_pc = RTC_BKPXR(BKP_FAULT_PC);
+	RTC_BKPXR(BKP_FAULT) = 0;
+	if (reset_cause & (RCC_CSR_IWDGRSTF >> 24))
+		last_checkpoint = (uint8_t)RTC_BKPXR(BKP_CHECKPOINT);
+}
+
+static inline void checkpoint(uint8_t cp)
+{
+	RTC_BKPXR(BKP_CHECKPOINT) = cp;
+}
+
+void fault_record(uint32_t *frame);
+void fault_record(uint32_t *frame)
+{
+	backup_access();
+	RTC_BKPXR(BKP_FAULT) = FAULT_MAGIC;
+	RTC_BKPXR(BKP_FAULT_PC) = frame[6];
+	scb_reset_system();
+}
+
+__attribute__((naked)) void hard_fault_handler(void)
+{
+	__asm__ volatile(
+		"tst lr, #4\n"
+		"ite eq\n"
+		"mrseq r0, msp\n"
+		"mrsne r0, psp\n"
+		"b fault_record\n");
 }
 
 /* ---- output ---- */
@@ -351,6 +392,8 @@ static void send_status(void)
 	s.imu_rate_hz = imu_rate();
 	s.reset_cause = reset_cause;
 	s.fw_version = FW_VERSION;
+	s.fault_pc = fault_pc;
+	s.last_checkpoint = last_checkpoint;
 	emit(PUCK_MSG_STATUS, &s, sizeof(s));
 }
 
@@ -374,6 +417,7 @@ static void led_update(void)
 int main(void)
 {
 	check_dfu_request();
+	backup_access();
 	read_reset_cause();
 
 	rcc_clock_setup_pll(&rcc_hse_8mhz_3v3[RCC_CLOCK_3V3_168MHZ]);
@@ -399,26 +443,37 @@ int main(void)
 
 	uint32_t last_status = time_us32();
 
+	iwdg_set_period_ms(500);
+	iwdg_start();
+
 	for (;;) {
+		iwdg_reset();
+		checkpoint(1);
 		usb_poll();
+		checkpoint(2);
 		poll_usb_rx();
+		checkpoint(3);
 		poll_c3_rx();
 		if (bridge) {
 			led_update();
 			continue;
 		}
 
+		checkpoint(4);
 		gps_poll();
 		poll_pps();
 
+		checkpoint(5);
 		puck_imu_t s;
 		while (imu_pop(&s))
 			emit(PUCK_MSG_IMU, &s, sizeof(s));
 
+		checkpoint(6);
 		puck_baro_t b;
 		if (baro_poll(&b))
 			emit(PUCK_MSG_BARO, &b, sizeof(b));
 
+		checkpoint(7);
 		if (time_us32() - last_status >= 1000000) {
 			last_status += 1000000;
 			send_status();

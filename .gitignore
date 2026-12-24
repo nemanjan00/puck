@@ -6,3 +6,4 @@ sdkconfig.*
 !sdkconfig.defaults
 __pycache__/
 *.bin
+compile_commands.json
