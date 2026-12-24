@@ -53,7 +53,13 @@
 #define PUCK_CMD_REBOOT 0x83
 #define PUCK_CMD_ESP_BRIDGE 0x84
 #define PUCK_CMD_ESP_EN 0x85
-#define PUCK_CMD_PROBE_C3 0x86 /* debug: which STM32 pins see the C3 (reply: LOG text) */
+/* STM32 firmware update (handled by the bootloader; the application only
+ * reboots into it): BEGIN {u32 size, u32 crc32}, DATA {u32 offset, bytes},
+ * END. Each is ACKed; see the result codes below. */
+#define PUCK_CMD_STM_BEGIN 0x86
+#define PUCK_CMD_STM_DATA 0x87
+#define PUCK_CMD_STM_END 0x88
+#define PUCK_CMD_PROBE_C3 0x89 /* debug: which STM32 pins see the C3 (reply: LOG text) */
 
 /* ---- host -> C3 ---- */
 #define PUCK_CMD_C3_PING 0xC0
@@ -67,6 +73,13 @@
 
 #define PUCK_REBOOT_NORMAL 0
 #define PUCK_REBOOT_DFU 1
+
+/* ACK results */
+#define PUCK_ACK_OK 0
+#define PUCK_ACK_ERROR 1
+#define PUCK_ACK_REBOOTING 2 /* application: rebooting into the bootloader, send again */
+#define PUCK_ACK_BAD_CRC 3
+#define PUCK_ACK_BAD_SIZE 4
 
 #pragma pack(push, 1)
 

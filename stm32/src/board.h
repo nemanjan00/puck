@@ -6,7 +6,7 @@
 
 #include <libopencm3/stm32/gpio.h>
 
-#define FW_VERSION 1
+#define FW_VERSION 4
 
 /* Status LED, active low */
 #define LED_PORT GPIOC

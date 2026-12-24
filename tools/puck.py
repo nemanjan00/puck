@@ -8,12 +8,14 @@
   puck.py --usb /dev/ttyACM1 esp-reset      pulse the C3 enable line
   puck.py --usb /dev/ttyACM1 rate 400       IMU output rate
   puck.py --usb /dev/ttyACM1 c3-ota fw.bin  update the C3 through the STM32
+  puck.py --udp 10.0.0.5 stm32-ota fw.bin   update the STM32 application over the network
 """
 import argparse
 import socket
 import struct
 import sys
 import time
+import zlib
 
 SYNC = b"\xa5\x5a"
 UDP_PORT = 4210
@@ -21,6 +23,8 @@ UDP_PORT = 4210
 MSG_IMU, MSG_UBX, MSG_PPS, MSG_STATUS, MSG_TIMESYNC, MSG_LOG, MSG_ACK, MSG_BARO, MSG_MAG = range(1, 10)
 MSG_C3_STATUS, MSG_C3_ACK, MSG_C3_LOG = 0x40, 0x41, 0x42
 CMD_TIMESYNC, CMD_IMU_RATE, CMD_GPS_UBX, CMD_REBOOT, CMD_ESP_BRIDGE, CMD_ESP_EN = range(0x80, 0x86)
+CMD_STM_BEGIN, CMD_STM_DATA, CMD_STM_END = range(0x86, 0x89)
+ACK_OK, ACK_ERROR, ACK_REBOOTING, ACK_BAD_CRC, ACK_BAD_SIZE = range(5)
 CMD_C3_PING, CMD_C3_OTA_BEGIN, CMD_C3_OTA_DATA, CMD_C3_OTA_END, CMD_C3_REBOOT, CMD_C3_WIFI = range(0xC0, 0xC6)
 
 
@@ -203,13 +207,79 @@ def c3_ota(link, path):
     print("OTA end:", "ok" if t and p[1] == 0 else f"failed {p!r}")
 
 
+def wait_ack(link, cmd, timeout):
+    """ACK for cmd (other traffic is skipped); None on timeout."""
+    end = time.time() + timeout
+    while time.time() < end:
+        for t, s, p in link.recv():
+            if t == MSG_ACK and p[0] == cmd:
+                return p[1]
+    return None
+
+
+def stm32_ota(link, path):
+    img = open(path, "rb").read()
+    crc = zlib.crc32(img)
+    print(f"{path}: {len(img)} bytes, crc32 {crc:08x}")
+
+    # The application answers BEGIN by rebooting into the bootloader, which
+    # answers it by erasing staging (~1-2 s); keep asking until it does.
+    begin = struct.pack("<II", len(img), crc)
+    end = time.time() + 30
+    while True:
+        if time.time() > end:
+            sys.exit("no answer from the bootloader")
+        link.send(CMD_STM_BEGIN, begin)
+        r = wait_ack(link, CMD_STM_BEGIN, 4)
+        if r == ACK_OK:
+            break
+        if r == ACK_REBOOTING:
+            print("application rebooting into the bootloader")
+            time.sleep(0.5)
+        elif r is not None:
+            sys.exit(f"BEGIN refused: {r}")
+
+    chunk = 512
+    t0 = time.time()
+    for off in range(0, len(img), chunk):
+        for attempt in range(8):
+            link.send(CMD_STM_DATA, struct.pack("<I", off) + img[off:off + chunk])
+            r = wait_ack(link, CMD_STM_DATA, 1.5)
+            if r == ACK_OK:
+                break
+            if r is not None and r != ACK_OK:
+                sys.exit(f"DATA at {off} refused: {r}")
+        else:
+            sys.exit(f"no ACK for DATA at {off}")
+        print(f"\r{min(off + chunk, len(img))}/{len(img)}", end="", flush=True)
+    print(f"  ({time.time() - t0:.1f} s)")
+
+    link.send(CMD_STM_END)
+    r = wait_ack(link, CMD_STM_END, 5)
+    if r != ACK_OK:
+        sys.exit(f"END failed: {r}")
+    print("verified, bootloader applies it and starts the new application")
+
+    end = time.time() + 20
+    next_ping = 0
+    while time.time() < end:
+        if time.time() >= next_ping:
+            link.send(CMD_TIMESYNC, struct.pack("<Q", time.monotonic_ns()))
+            next_ping = time.time() + 0.5
+        for t, s, p in link.recv():
+            if t == MSG_STATUS:
+                print("application back:", describe(t, p))
+                return
+    sys.exit("application did not come back within 20 s")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--usb", help="STM32 USB CDC port")
     g.add_argument("--udp", help="C3 address")
     ap.add_argument("cmd", choices=["monitor", "dfu", "reboot", "bridge", "esp-reset", "esp-off", "esp-on", "rate",
-                                    "c3-ota", "c3-reboot", "c3-wifi"])
+                                    "c3-ota", "c3-reboot", "c3-wifi", "stm32-ota"])
     ap.add_argument("arg", nargs="*")
     ap.add_argument("--all", action="store_true", help="monitor: print every IMU frame too")
     args = ap.parse_args()
@@ -230,6 +300,8 @@ def main():
         link.send(CMD_IMU_RATE, struct.pack("<H", int(args.arg[0])))
     elif args.cmd == "c3-ota":
         c3_ota(link, args.arg[0])
+    elif args.cmd == "stm32-ota":
+        stm32_ota(link, args.arg[0])
     elif args.cmd == "c3-reboot":
         link.send(CMD_C3_REBOOT)
     elif args.cmd == "c3-wifi":
@@ -237,7 +309,7 @@ def main():
         ssid = args.arg[1].encode() if len(args.arg) > 1 else b""
         pw = args.arg[2].encode() if len(args.arg) > 2 else b""
         link.send(CMD_C3_WIFI, bytes([mode]) + ssid + b"\0" + pw + b"\0")
-    if args.cmd not in ("monitor", "c3-ota", "bridge"):
+    if args.cmd not in ("monitor", "c3-ota", "bridge", "stm32-ota"):
         t, p = link.wait({MSG_ACK, MSG_C3_ACK}, 1)
         print(describe(t, p) if t else "no ack")
 

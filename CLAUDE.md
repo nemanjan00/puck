@@ -3,10 +3,11 @@
 Roof-mounted GNSS/IMU/baro puck for mobile DF (Dragon Labs CR-8). See README.md.
 
 - JavaScript (`web/`): always use the `/implement-js` skill.
-- STM32 firmware: `stm32/`, PlatformIO + libopencm3. Flash: `tools/puck.py --usb /dev/ttyACM1 dfu`, then `pio run -t upload`.
+- STM32 firmware: `stm32/`, PlatformIO + libopencm3, two envs: `bootloader` (sector 0) and the application at 0x08008000 (`src/layout.h`). Update over WiFi: `tools/puck.py --udp <ip> stm32-ota <app.bin>`; USB DFU only for first install/recovery.
 - C3 firmware: `esp32c3/`, ESP-IDF via PlatformIO; build with `uv tool run --python 3.12 --from platformio pio run` (PIO's ESP-IDF rejects Python 3.14).
 - Wire protocol: `proto/puck_proto.h`, mirrored in `web/src/utils/protocol` and `tools/puck.py`. Keep all three in sync.
 - Dashboard: `cd web && yarn build` writes `esp32c3/www/index.html.gz`; `yarn web` runs the USB bridge on :8420.
+- I2C1: always recover with `i2c1_recover()` (bus clocks + STOP + RCC reset of I2C1); the F4 I2C latches BUSY otherwise (1 in 5 boots lost the baro before this).
 - Never call `usb_poll()` (or anything that does) from USB callbacks: libopencm3's poll is not re-entrant. Defer to the main loop.
 - `ref/` holds local reference material (Betaflight, ArduPilot hwdef, qrp, flash backups) and is not committed.
 

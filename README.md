@@ -29,7 +29,7 @@ ArduPilot are not used.
 
 | Part | State |
 | --- | --- |
-| STM32 firmware | Running on the board. IMU (1 kHz, no gaps), barometer, status, time sync, USB streaming, DFU reboot, watchdog and fault capture verified. |
+| STM32 firmware | Running on the board. IMU (1 kHz, no gaps), barometer, status, time sync, USB streaming, DFU reboot, watchdog and fault capture verified. Updates over WiFi through its bootloader (verified, fw 4). |
 | GNSS | Code written (baud detection, M10 configuration, UBX forwarding), not yet tested: the receiver is not soldered on yet. |
 | PPS | Code written, needs the PPS wire to R2. |
 | ESP32-C3 firmware | Flashed and running (2026-12-24): AP `puck-89bd`, link to the STM32 on GPIO5/GPIO3 verified both ways (0 errors). Updates over WiFi (OTA). |
@@ -90,6 +90,7 @@ keeps its own timestamp.
 | 0x83 | REBOOT | STM32 | 0 normal, 1 DFU |
 | 0x84 | ESP_BRIDGE | STM32 | baud u32; USB becomes a raw C3 bridge until reset |
 | 0x85 | ESP_EN | STM32 | 0 off, 1 on, 2 reset pulse |
+| 0x86-0x88 | STM_BEGIN / DATA / END | STM32 bootloader | size + crc32; offset + bytes; none (the application answers BEGIN by rebooting into the bootloader) |
 | 0xC0 | PING | C3 | |
 | 0xC1-0xC3 | OTA_BEGIN / DATA / END | C3 | size; offset + data; none |
 | 0xC4 | REBOOT | C3 | |
@@ -194,16 +195,28 @@ Host tools need Python 3 with `pyserial`.
 
 ### STM32 (PlatformIO + libopencm3)
 
-From the repository root:
+Two images (layout in `stm32/src/layout.h`): a small UART bootloader in flash
+sector 0 and the application at 0x08008000. The bootloader updates the
+application over UART4, i.e. **over the network through the C3**:
 
 ```sh
-pio run -d stm32                                # build
-tools/puck.py --usb /dev/ttyACM1 dfu            # reboot the running firmware into DFU
-pio run -d stm32 -t upload                      # flash over DFU
+pio run -d stm32                                # builds both
+tools/puck.py --udp <puck-ip> stm32-ota stm32/.pio/build/speedybee_f405_mini/firmware.bin
 ```
 
-The first time, or if the firmware is wedged, hold BOOT while plugging in USB
-to get into DFU.
+The ~18 KB application goes over in about 2 s. The application hands over to
+the bootloader on `STM_BEGIN`; the image is written to a staging sector and
+CRC-checked before it is copied over the application (vector table last, so
+an interrupted copy is simply redone at the next start). The C3 keeps running
+throughout.
+
+First install, or recovery if the application and bootloader are both gone
+(hold BOOT while plugging in USB, or `tools/puck.py --usb ... dfu`):
+
+```sh
+dfu-util -a 0 -s 0x08000000 -D stm32/.pio/build/bootloader/firmware.bin
+dfu-util -a 0 -s 0x08008000:leave -D stm32/.pio/build/speedybee_f405_mini/firmware.bin
+```
 
 ### ESP32-C3 (PlatformIO + ESP-IDF)
 

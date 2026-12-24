@@ -27,7 +27,9 @@
 #include "board.h"
 #include "clock.h"
 #include "gps.h"
+#include "i2c.h"
 #include "imu.h"
+#include "layout.h"
 #include "mag.h"
 #include "uart.h"
 #include "usb.h"
@@ -360,6 +362,13 @@ static void handle_command(const uint8_t *frame, size_t total)
 	case PUCK_CMD_PROBE_C3:
 		probe_c3();
 		break;
+	case PUCK_CMD_STM_BEGIN:
+		/* Updates are done by the bootloader: hand over, the host sends BEGIN again */
+		emit_ack(type, PUCK_ACK_REBOOTING);
+		backup_access();
+		RTC_BKPXR(BKP_BL_REQUEST) = BL_REQUEST_MAGIC;
+		reboot(0);
+		break;
 	case PUCK_CMD_ESP_EN:
 		if (len >= 1 && p[0] == 2) {
 			c3_enable(0);
@@ -510,6 +519,17 @@ static void send_status(void)
 	s.fault_pc = fault_pc;
 	s.last_checkpoint = last_checkpoint;
 	emit(PUCK_MSG_STATUS, &s, sizeof(s));
+
+	if (!baro_ok()) {
+		static const char hex[] = "0123456789abcdef";
+		uint8_t step, val;
+		baro_failure(&step, &val);
+		char msg[] = "baro: init failed, step ?, value 0x??";
+		msg[24] = (char)('0' + step);
+		msg[35] = hex[val >> 4];
+		msg[36] = hex[val & 15];
+		emit(PUCK_MSG_LOG, msg, sizeof(msg) - 1);
+	}
 }
 
 static void led_update(void)
@@ -531,6 +551,8 @@ static void led_update(void)
 
 int main(void)
 {
+	/* We run at APP_BASE, behind the bootloader */
+	SCB_VTOR = APP_BASE;
 	check_dfu_request();
 	backup_access();
 	read_reset_cause();
@@ -600,6 +622,13 @@ int main(void)
 		if (time_us32() - last_status >= 1000000) {
 			last_status += 1000000;
 			send_status();
+			/* A barometer that didn't come up gets another go every 2 s */
+			static uint8_t baro_retries;
+			if (!baro_ok() && (last_status / 1000000) % 2 == 0 && baro_retries < 30) {
+				baro_retries++;
+				i2c1_recover();
+				baro_init();
+			}
 		}
 		led_update();
 	}

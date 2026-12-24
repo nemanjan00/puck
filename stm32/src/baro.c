@@ -32,6 +32,7 @@
 #define POLL_INTERVAL_US 5000
 
 static int ok;
+static uint8_t fail_step, fail_val;
 static float c0, c1, c00, c10, c01, c11, c20, c21, c30;
 static float traw_sc;
 static uint32_t last_poll;
@@ -62,9 +63,16 @@ int baro_init(void)
 {
 	i2c1_init();
 
-	uint8_t id;
-	if (!read_regs(REG_ID, &id, 1) || id != 0x10)
+	uint8_t id = 0;
+	if (!read_regs(REG_ID, &id, 1)) {
+		fail_step = 1; /* no answer on I2C */
 		return 0;
+	}
+	if (id != 0x10) {
+		fail_step = 2; /* wrong chip ID */
+		fail_val = id;
+		return 0;
+	}
 
 	write_reg(REG_RESET, 0x09);
 	delay_ms(45);
@@ -75,14 +83,20 @@ int baro_init(void)
 			break;
 		delay_ms(2);
 	}
-	if (!(meas & MEAS_COEF_RDY))
+	if (!(meas & MEAS_COEF_RDY)) {
+		fail_step = 3; /* coefficients never ready */
+		fail_val = meas;
 		return 0;
+	}
 
 	/* Read in chunks: the chip NAKs long reads over I2C */
 	uint8_t c[18];
 	for (int i = 0; i < 18; i += 6) {
-		if (!read_regs(REG_COEF + i, c + i, 6))
+		if (!read_regs(REG_COEF + i, c + i, 6)) {
+			fail_step = 4; /* coefficient read failed */
+			fail_val = (uint8_t)i;
 			return 0;
+		}
 	}
 	c0 = (float)twos(((uint32_t)c[0] << 4) | (c[1] >> 4), 12);
 	c1 = (float)twos(((uint32_t)(c[1] & 0x0F) << 8) | c[2], 12);
@@ -111,6 +125,12 @@ int baro_init(void)
 
 	ok = 1;
 	return 1;
+}
+
+void baro_failure(uint8_t *step, uint8_t *val)
+{
+	*step = fail_step;
+	*val = fail_val;
 }
 
 int baro_ok(void)
