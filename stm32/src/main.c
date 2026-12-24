@@ -1,0 +1,428 @@
+/*
+ * Puck STM32 firmware: timestamps ICM-42688P, DPS310 and u-blox M10 data and
+ * streams it as puck frames over USB CDC and UART4 (to the ESP32-C3).
+ *
+ * USB can also become a transparent bridge to the C3 (for esptool):
+ *   - PUCK_CMD_ESP_BRIDGE, or opening the port at 1500 baud, enters it
+ *   - the C3 UART then follows the host baud rate
+ *   - RTS/DTR drive C3 EN like the usual two-transistor auto-reset circuit
+ *   - setting 1200 baud leaves it (resets the STM32)
+ */
+#include <string.h>
+
+#include <libopencm3/cm3/nvic.h>
+#include <libopencm3/cm3/scb.h>
+#include <libopencm3/stm32/adc.h>
+#include <libopencm3/stm32/exti.h>
+#include <libopencm3/stm32/gpio.h>
+#include <libopencm3/stm32/pwr.h>
+#include <libopencm3/stm32/rcc.h>
+#include <libopencm3/stm32/rtc.h>
+#include <libopencm3/stm32/syscfg.h>
+
+#include "puck_proto.h"
+
+#include "baro.h"
+#include "board.h"
+#include "clock.h"
+#include "gps.h"
+#include "imu.h"
+#include "uart.h"
+#include "usb.h"
+
+#define BRIDGE_ENTER_BAUD 1500
+#define BRIDGE_EXIT_BAUD 1200
+#define DFU_MAGIC 0xDF00B007u
+#define SYSMEM_BASE 0x1FFF0000u
+
+static uint8_t seq;
+static uint32_t tx_drops;
+static uint8_t reset_cause;
+static int bridge;
+static volatile uint32_t pps_count;
+static volatile uint64_t pps_t;
+static uint32_t pps_sent;
+
+static puck_parser_t usb_parser;
+static puck_parser_t c3_parser;
+
+/* ---- reboot / DFU ---- */
+
+static void backup_access(void)
+{
+	rcc_periph_clock_enable(RCC_PWR);
+	pwr_disable_backup_domain_write_protect();
+}
+
+static void check_dfu_request(void)
+{
+	backup_access();
+	if (RTC_BKPXR(0) != DFU_MAGIC)
+		return;
+	RTC_BKPXR(0) = 0;
+
+	/* Straight out of reset, clocks untouched: jump into the ROM bootloader */
+	rcc_periph_clock_enable(RCC_SYSCFG);
+	SYSCFG_MEMRM = 1; /* system flash at 0x0 */
+	uint32_t sp = *(volatile uint32_t *)SYSMEM_BASE;
+	uint32_t pc = *(volatile uint32_t *)(SYSMEM_BASE + 4);
+	__asm__ volatile("msr msp, %0\n bx %1" : : "r"(sp), "r"(pc));
+}
+
+static void reboot(int dfu)
+{
+	if (dfu) {
+		backup_access();
+		RTC_BKPXR(0) = DFU_MAGIC;
+	}
+	/* Let the ACK leave first */
+	uint32_t t = time_us32();
+	while (time_us32() - t < 50000)
+		usb_poll();
+	scb_reset_system();
+}
+
+static void read_reset_cause(void)
+{
+	reset_cause = (uint8_t)(RCC_CSR >> 24);
+	RCC_CSR |= RCC_CSR_RMVF;
+}
+
+/* ---- output ---- */
+
+static void emit(uint8_t type, const void *payload, uint16_t len)
+{
+	static uint8_t buf[PUCK_MAX_FRAME];
+	if (bridge)
+		return;
+	size_t n = puck_encode(buf, type, seq++, payload, len);
+
+	if (usb_configured() && usb_dtr()) {
+		if (usb_tx_free() >= n)
+			usb_write(buf, n);
+		else
+			tx_drops++;
+	}
+	if (uart_tx_free(UART_C3) >= n)
+		uart_write(UART_C3, buf, n);
+	else
+		tx_drops++;
+}
+
+static void emit_ack(uint8_t cmd, uint8_t result)
+{
+	puck_ack_t a = {.cmd = cmd, .result = result};
+	emit(PUCK_MSG_ACK, &a, sizeof(a));
+}
+
+static void on_ubx(uint64_t t_us, uint8_t cls, uint8_t id, const uint8_t *payload, uint16_t len)
+{
+	static uint8_t buf[sizeof(puck_ubx_hdr_t) + 1000];
+	if (len > sizeof(buf) - sizeof(puck_ubx_hdr_t))
+		return;
+	puck_ubx_hdr_t h = {.t_us = t_us, .cls = cls, .id = id};
+	memcpy(buf, &h, sizeof(h));
+	memcpy(buf + sizeof(h), payload, len);
+	emit(PUCK_MSG_UBX, buf, (uint16_t)(sizeof(h) + len));
+}
+
+/* ---- C3 enable / bridge ---- */
+
+static void c3_enable(int on)
+{
+	if (on)
+		gpio_set(C3_EN_PORT, C3_EN_PIN);
+	else
+		gpio_clear(C3_EN_PORT, C3_EN_PIN);
+}
+
+static void bridge_enter(uint32_t baud)
+{
+	bridge = 1;
+	uart_set_baud(UART_C3, baud);
+	usb_on_control_line(usb_dtr(), usb_rts());
+}
+
+void usb_on_line_coding(uint32_t baud)
+{
+	if (baud == BRIDGE_EXIT_BAUD) {
+		reboot(0);
+	} else if (baud == BRIDGE_ENTER_BAUD) {
+		if (!bridge)
+			bridge_enter(115200);
+	} else if (bridge) {
+		uart_set_baud(UART_C3, baud);
+	}
+}
+
+void usb_on_control_line(int dtr, int rts)
+{
+	if (!bridge)
+		return;
+	/* esptool auto-reset: EN is pulled low only while RTS && !DTR */
+	c3_enable(!(rts && !dtr));
+}
+
+/* ---- commands ---- */
+
+static void handle_command(const uint8_t *frame, size_t total)
+{
+	uint8_t type = frame[4];
+	uint16_t len = (uint16_t)(frame[2] | (frame[3] << 8));
+	const uint8_t *p = frame + PUCK_HDR_LEN;
+
+	switch (type) {
+	case PUCK_CMD_TIMESYNC: {
+		puck_timesync_t ts = {.dev_t_us = time_us()};
+		if (len >= 8)
+			memcpy(&ts.host_t, p, 8);
+		emit(PUCK_MSG_TIMESYNC, &ts, sizeof(ts));
+		break;
+	}
+	case PUCK_CMD_IMU_RATE: {
+		uint16_t hz = len >= 2 ? (uint16_t)(p[0] | (p[1] << 8)) : 200;
+		imu_set_rate(hz);
+		emit_ack(type, 0);
+		break;
+	}
+	case PUCK_CMD_GPS_UBX:
+		gps_send_raw(p, len);
+		emit_ack(type, 0);
+		break;
+	case PUCK_CMD_REBOOT:
+		emit_ack(type, 0);
+		reboot(len >= 1 && p[0] == PUCK_REBOOT_DFU);
+		break;
+	case PUCK_CMD_ESP_BRIDGE: {
+		uint32_t baud = 115200;
+		if (len >= 4)
+			memcpy(&baud, p, 4);
+		emit_ack(type, 0);
+		uint32_t t = time_us32();
+		while (time_us32() - t < 20000)
+			usb_poll();
+		bridge_enter(baud);
+		break;
+	}
+	case PUCK_CMD_ESP_EN:
+		if (len >= 1 && p[0] == 2) {
+			c3_enable(0);
+			delay_ms(50);
+			c3_enable(1);
+		} else {
+			c3_enable(len >= 1 && p[0]);
+		}
+		emit_ack(type, 0);
+		break;
+	default:
+		emit_ack(type, 0xFF);
+		break;
+	}
+	(void)total;
+}
+
+static void poll_usb_rx(void)
+{
+	uint8_t b;
+	while (usb_read(&b)) {
+		if (bridge) {
+			while (!uart_tx_free(UART_C3))
+				;
+			uart_write(UART_C3, &b, 1);
+			continue;
+		}
+		size_t n = puck_parse(&usb_parser, b);
+		if (!n)
+			continue;
+		uint8_t type = usb_parser.buf[4];
+		if (type >= 0xC0) {
+			/* For the C3: pass it on */
+			if (uart_tx_free(UART_C3) >= n)
+				uart_write(UART_C3, usb_parser.buf, n);
+			else
+				tx_drops++;
+		} else if (type >= 0x80) {
+			handle_command(usb_parser.buf, n);
+		}
+	}
+}
+
+static void poll_c3_rx(void)
+{
+	uint8_t b;
+	if (bridge) {
+		uint8_t chunk[64];
+		size_t n = 0;
+		while (n < sizeof(chunk) && usb_tx_free() > n && uart_read(UART_C3, &b, 0))
+			chunk[n++] = b;
+		if (n)
+			usb_write(chunk, n);
+		return;
+	}
+	while (uart_read(UART_C3, &b, 0)) {
+		size_t n = puck_parse(&c3_parser, b);
+		if (!n)
+			continue;
+		uint8_t type = c3_parser.buf[4];
+		if (type >= 0x80 && type < 0xC0) {
+			/* Command from the network, relayed by the C3 */
+			handle_command(c3_parser.buf, n);
+		} else if (type >= 0x40 && type < 0x80) {
+			/* C3 reply/status: only USB needs it, the C3 already sent it out */
+			if (usb_configured() && usb_dtr() && usb_tx_free() >= n)
+				usb_write(c3_parser.buf, n);
+		}
+	}
+}
+
+/* ---- PPS on R2 (PA3) ---- */
+
+static void pps_init(void)
+{
+	gpio_mode_setup(PPS_PORT, GPIO_MODE_INPUT, GPIO_PUPD_PULLDOWN, PPS_PIN);
+	exti_select_source(EXTI3, PPS_PORT);
+	exti_set_trigger(EXTI3, EXTI_TRIGGER_RISING);
+	exti_enable_request(EXTI3);
+	nvic_set_priority(NVIC_EXTI3_IRQ, 1 << 4);
+	nvic_enable_irq(NVIC_EXTI3_IRQ);
+}
+
+void exti3_isr(void)
+{
+	pps_t = time_us();
+	exti_reset_request(EXTI3);
+	pps_count++;
+}
+
+static void poll_pps(void)
+{
+	if (pps_sent == pps_count)
+		return;
+	nvic_disable_irq(NVIC_EXTI3_IRQ);
+	puck_pps_t p = {.t_us = pps_t, .count = pps_count};
+	nvic_enable_irq(NVIC_EXTI3_IRQ);
+	pps_sent = p.count;
+	emit(PUCK_MSG_PPS, &p, sizeof(p));
+}
+
+/* ---- battery ---- */
+
+static void adc_init(void)
+{
+	rcc_periph_clock_enable(RCC_ADC1);
+	gpio_mode_setup(VBAT_PORT, GPIO_MODE_ANALOG, GPIO_PUPD_NONE, VBAT_PIN);
+	adc_power_off(ADC1);
+	adc_disable_scan_mode(ADC1);
+	adc_set_single_conversion_mode(ADC1);
+	adc_set_sample_time(ADC1, VBAT_ADC_CH, ADC_SMPR_SMP_480CYC);
+	uint8_t ch[] = {VBAT_ADC_CH};
+	adc_set_regular_sequence(ADC1, 1, ch);
+	adc_power_on(ADC1);
+	delay_us(10);
+}
+
+static uint16_t vbat_mv(void)
+{
+	adc_start_conversion_regular(ADC1);
+	while (!adc_eoc(ADC1))
+		;
+	uint32_t raw = adc_read_regular(ADC1);
+	return (uint16_t)(raw * 3300u / 4095u * VBAT_SCALE_X100 / 100u);
+}
+
+/* ---- status ---- */
+
+static void send_status(void)
+{
+	puck_status_t s = {0};
+	s.t_us = time_us();
+	s.flags = (imu_ok() ? PUCK_ST_IMU_OK : 0) | (gps_ok() ? PUCK_ST_GPS_OK : 0) |
+		(gps_configured() ? PUCK_ST_GPS_CFG : 0) | (baro_ok() ? PUCK_ST_BARO_OK : 0) |
+		(usb_dtr() ? PUCK_ST_USB : 0);
+	s.gps_baud = gps_baud();
+	s.imu_samples = imu_samples();
+	s.imu_gaps = imu_gaps();
+	s.ubx_frames = gps_frames();
+	s.ubx_errors = gps_errors();
+	s.link_rx_frames = c3_parser.frames + usb_parser.frames;
+	s.link_rx_errors = c3_parser.errors + usb_parser.errors + uart_overruns(UART_C3) + uart_overruns(UART_GPS);
+	s.tx_drops = tx_drops;
+	s.vbat_mv = vbat_mv();
+	s.imu_rate_hz = imu_rate();
+	s.reset_cause = reset_cause;
+	s.fw_version = FW_VERSION;
+	emit(PUCK_MSG_STATUS, &s, sizeof(s));
+}
+
+static void led_update(void)
+{
+	/* Solid blink 1 Hz with GNSS, fast blink without, steady on in bridge mode */
+	uint32_t t = time_us32() / 1000;
+	int on;
+	if (bridge)
+		on = 1;
+	else if (gps_ok())
+		on = (t % 1000) < 100;
+	else
+		on = (t % 200) < 100;
+	if (on)
+		gpio_clear(LED_PORT, LED_PIN);
+	else
+		gpio_set(LED_PORT, LED_PIN);
+}
+
+int main(void)
+{
+	check_dfu_request();
+	read_reset_cause();
+
+	rcc_clock_setup_pll(&rcc_hse_8mhz_3v3[RCC_CLOCK_3V3_168MHZ]);
+	rcc_periph_clock_enable(RCC_GPIOA);
+	rcc_periph_clock_enable(RCC_GPIOB);
+	rcc_periph_clock_enable(RCC_GPIOC);
+	rcc_periph_clock_enable(RCC_SYSCFG);
+
+	gpio_set(LED_PORT, LED_PIN);
+	gpio_mode_setup(LED_PORT, GPIO_MODE_OUTPUT, GPIO_PUPD_NONE, LED_PIN);
+	gpio_set(C3_EN_PORT, C3_EN_PIN);
+	gpio_mode_setup(C3_EN_PORT, GPIO_MODE_OUTPUT, GPIO_PUPD_NONE, C3_EN_PIN);
+
+	clock_init();
+	usb_init();
+	uart_init(UART_C3, PUCK_LINK_BAUD);
+	adc_init();
+	pps_init();
+	imu_init();
+	imu_set_rate(200);
+	baro_init();
+	gps_init(on_ubx);
+
+	uint32_t last_status = time_us32();
+
+	for (;;) {
+		usb_poll();
+		poll_usb_rx();
+		poll_c3_rx();
+		if (bridge) {
+			led_update();
+			continue;
+		}
+
+		gps_poll();
+		poll_pps();
+
+		puck_imu_t s;
+		while (imu_pop(&s))
+			emit(PUCK_MSG_IMU, &s, sizeof(s));
+
+		puck_baro_t b;
+		if (baro_poll(&b))
+			emit(PUCK_MSG_BARO, &b, sizeof(b));
+
+		if (time_us32() - last_status >= 1000000) {
+			last_status += 1000000;
+			send_status();
+		}
+		led_update();
+	}
+}

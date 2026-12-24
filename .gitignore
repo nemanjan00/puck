@@ -1,0 +1,8 @@
+ref/
+.pio/
+.vscode/
+sdkconfig
+sdkconfig.*
+!sdkconfig.defaults
+__pycache__/
+*.bin
