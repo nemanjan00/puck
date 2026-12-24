@@ -7,7 +7,7 @@ const spark = require("@nemanjan00/qrp/spark").spark;
 const palette = require("@nemanjan00/qrp/scale").palette;
 
 const COLORS = [palette[1], palette[2], palette[5]];
-const AXES = ["x", "y", "z"];
+const AXES = ["fwd", "left", "up"];
 
 const panel = (title, ...children) => {
 	return el("section", { class: "panel" }, el("h2", {}, title), ...children);

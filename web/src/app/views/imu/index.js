@@ -5,7 +5,7 @@ const widgets = require("../widgets");
 const fixed = widgets.fixed;
 
 const imu = () => {
-	return widgets.panel("IMU (sensor frame)",
+	return widgets.panel("IMU (board: forward ▲, left, up)",
 		el("h3", {}, "Gyro"),
 		widgets.triChart(() => store.plots.gyro, "°/s", 2),
 		el("h3", {}, "Accelerometer"),

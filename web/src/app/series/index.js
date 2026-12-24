@@ -2,6 +2,8 @@
  * Rolling buffers for plots. Samples land here at full rate without touching
  * reactive state; snapshot() hands the views a small, frozen copy.
  */
+const attitude = require("../../utils/attitude");
+
 const WINDOW = 600;
 const PRESSURE_WINDOW = 300;
 const PLOT_POINTS = 150;
@@ -35,10 +37,10 @@ const buffers = {
 
 const series = {
 	addImu: (imu) => {
-		imu.gyro.forEach((value, axis) => {
+		attitude.toBoard(imu.gyro).forEach((value, axis) => {
 			push(buffers.gyro[axis], value * 180 / Math.PI);
 		});
-		imu.accel.forEach((value, axis) => {
+		attitude.toBoard(imu.accel).forEach((value, axis) => {
 			push(buffers.accel[axis], value);
 		});
 	},

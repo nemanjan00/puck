@@ -5,6 +5,7 @@ const el = require("@nemanjan00/qrp").el;
 const list = require("@nemanjan00/qrp").list;
 
 const store = require("../../store");
+const attitude = require("../../../utils/attitude");
 const widgets = require("../widgets");
 const fixed = widgets.fixed;
 
@@ -26,11 +27,7 @@ const tilt = () => {
 	if(!store.imu) {
 		return null;
 	}
-	const a = store.imu.accel;
-	return {
-		roll: Math.atan2(a[1], a[2]) * DEG,
-		pitch: Math.atan2(-a[0], Math.hypot(a[1], a[2])) * DEG
-	};
+	return attitude.tilt(attitude.toBoard(store.imu.accel));
 };
 
 /**
@@ -85,7 +82,7 @@ const horizon = () => {
 	const roll = () => (tilt() ? tilt().roll : 0);
 	const pitch = () => (tilt() ? tilt().pitch : 0);
 	return el("div", { class: "tile instrument" },
-		el("div", { class: "tile-label" }, "Attitude (sensor frame)"),
+		el("div", { class: "tile-label" }, "Attitude (▲ forward)"),
 		el("svg", { viewBox: "-60 -60 120 120", class: "dial" },
 			el("defs", {}, el("clipPath", { id: "horizon-clip" }, el("circle", { r: 54 }))),
 			el("g", { "clip-path": "url(#horizon-clip)" },
@@ -99,7 +96,7 @@ const horizon = () => {
 			if(!tilt()) {
 				return "—";
 			}
-			return "roll " + fixed(tilt().roll, 1) + "°  pitch " + fixed(tilt().pitch, 1) + "°";
+			return "pitch " + fixed(tilt().pitch, 1) + "° (nose up +)  roll " + fixed(tilt().roll, 1) + "° (right +)";
 		}));
 };
 
@@ -135,8 +132,8 @@ const telemetry = () => {
 			sub: () => (gnssFresh() ? fixed(store.pvt.lat, 6) + ", " + fixed(store.pvt.lon, 6) : "")
 		}),
 		tile({
-			label: "Yaw rate (z)",
-			value: () => (store.imu ? fixed(store.imu.gyro[2] * DEG, 1) : "—"),
+			label: "Yaw rate (left +)",
+			value: () => (store.imu ? fixed(attitude.toBoard(store.imu.gyro)[2] * DEG, 1) : "—"),
 			unit: "°/s",
 			sub: () => (store.imu ? fixed(Math.hypot(...store.imu.accel) / 9.80665, 3, "g") : "")
 		}),

@@ -99,8 +99,11 @@ keeps its own timestamp.
 Commands for the C3 can be sent over WiFi or over the STM32's USB port, which
 relays them.
 
-IMU values are in the **sensor frame** of the ICM-42688P, not rotated to the
-board or the car. The mounting rotation is estimated on the laptop.
+IMU values are in the **sensor frame** of the ICM-42688P. To the board frame
+(x toward the ▲ arrow on the FC, y left, z up): **forward = -sensor.y,
+left = sensor.x, up = sensor.z** (Betaflight's CW270 alignment, checked by
+tilting the board; `web/src/utils/attitude`). The board-to-car rotation is
+estimated on the laptop.
 
 ### Timing on the laptop
 
