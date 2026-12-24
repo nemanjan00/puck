@@ -26,6 +26,9 @@ Three prints:
 - No vent for now (`VENT`): the barometer reads the air inside the sealed case.
   A membrane vent plug (ePTFE) on the -x flat can be switched on later.
 - Nothing metal above the GPS: keep the top flat and unpainted.
+- The FC keeps its silicone grommets (damping balls): they isolate engine and
+  road vibration from the IMU; the small play is absorbed by the mounting
+  offset the fusion estimates anyway.
 
 Frame: z up from the bottom of the base, +x toward the FC's USB-C. Every
 outline is the same circle-with-two-flats shape offset in or out
