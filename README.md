@@ -12,7 +12,7 @@ It is built from off-the-shelf drone parts:
 | Part | Role |
 | --- | --- |
 | SpeedyBee F405 Mini flight controller | STM32F405 + ICM-42688P IMU + DPS310 barometer + onboard ESP32-C3 |
-| Matek M10Q-5883 (u-blox SAM-M10Q + QMC5883L compass) | Position and velocity, 10 Hz; the compass is not used |
+| Matek M10Q-5883 (u-blox SAM-M10Q + QMC5883L compass) | Position and velocity, 10 Hz; compass streamed raw for logging (not used for heading) |
 | Battery + 5 V supply | See [Power](#power) |
 
 Both microcontrollers run custom firmware from this repo; Betaflight and
