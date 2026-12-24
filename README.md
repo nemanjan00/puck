@@ -324,6 +324,28 @@ tools/puck.py --usb /dev/ttyACM1 rate 400    # IMU output rate
 
 `monitor` prints every message, with NAV-PVT and NAV-SAT decoded.
 
+### Recording a drive
+
+```sh
+tools/record.py record --udp <puck-ip> -o drive    # Ctrl-C to stop
+tools/record.py export drive.puck                  # re-export later
+```
+
+`drive.puck` holds every frame exactly as received (IMU at full rate, all
+UBX, barometer, compass, status, time sync) with the laptop's receive time,
+so it can be exported again by a newer exporter. When recording stops it
+writes:
+
+- `drive.gpx`: one track point per NAV-PVT with a fix (10 Hz), with speed and
+  course (Garmin TrackPointExtension, read by most tools) plus `puck:`
+  extensions: accuracy, vertical speed, pressure, temperature, pressure
+  altitude, pitch, roll, yaw rate and the compass field
+- `drive_pvt.csv`, `_imu.csv`, `_baro.csv`, `_mag.csv`, `_sat.csv`,
+  `_status.csv`, `_timesync.csv`: every message in full; all carry the
+  device time `t_us`, and `_pvt.csv` maps it to GNSS UTC
+
+### Soak test
+
 For long runs, `tools/soak.py <puck-ip> [--hours 12] [--csv soak.csv]` logs
 one CSV row a minute (STM32 and C3 health, free heap, RSSI, UDP loss, GNSS)
 and prints an `EVENT` line the moment something happens: a restart of either
@@ -393,7 +415,7 @@ stm32/     STM32F405 firmware (libopencm3)
 esp32c3/   ESP32-C3 firmware (ESP-IDF); www/ holds the built dashboard
 web/       dashboard and laptop-side USB to WebSocket bridge (Node)
 case/      3D-printed case (build123d)
-tools/     host tools (puck.py, soak.py)
+tools/     host tools (puck.py, record.py, soak.py)
 docs/      build photos
 logs/      soak test output, not in git
 manuals/   board manual, not in git
