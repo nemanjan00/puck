@@ -13,6 +13,9 @@ Three prints:
 | `puck_case` (base) | 18650 lying diagonally on the floor, DC-DC and XT30 in the triangles beside it, magnets underneath, BMS USB-C opening, switch, vent, O-ring groove, 4 M3 inserts | upright, floor on the bed |
 | `puck_case_tray` | FC on four M2 standoffs, BMS (TP4056 + DW01, HW-373) between rails with its USB-C at the -x flat | flat, standoffs up |
 | `puck_case_fittest_rim` | fit test: the base's top 18 mm (rim, groove, insert bosses, charging port) | print with the lid first: inserts, O-ring, skirt fit, screws |
+| `puck_case_tpu_gasket` | TPU lid gasket, 2.0 x 2.0 mm, replaces the O-ring cord | TPU 95A, flat |
+| `puck_case_tpu_usb_plug` | TPU stopper for the charging port, flange and pull tab with a lanyard hole | TPU 95A, flange down |
+| `puck_case_tpu_pad` | TPU roof pad, 0.6 mm, taped under the base: protects the paint, grips better sideways (costs a little magnet pull) | TPU 95A, flat |
 | `puck_case_lid` | GPS (20 x 20 x 12.4 incl. connector) between four corner posts right under a 1.6 mm flat top skin; the cable can leave any side | upside down, top on the bed |
 
 - The FC and charger go in on the tray, from the top, past the rim and the
@@ -103,4 +106,5 @@ bridges. Not PLA for use: a roof in summer softens it.
 - [x] Printed `puck_case_fittest_rim` + `puck_case_lid` (PETG, 2026-12-24): inserts OK, lid closes; some stringing under the bosses (inside, cosmetic)
 - [ ] Still to check on the real base: M3 x 12 heads flush, O-ring cord seal, USB-C plug through the port
 - [ ] Then the full base and tray
-- [ ] TPU gasket and tethered USB plug once TPU printing works
+- [x] TPU parts modelled: gasket, charging port plug, roof pad
+- [ ] Print the TPU parts and check: gasket squeeze, plug press fit, pad grip

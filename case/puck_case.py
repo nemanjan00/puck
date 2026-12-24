@@ -137,6 +137,15 @@ VENT_D = 6.2  # vent thread clearance (M6), if VENT
 VENT_Y = -16.0
 
 # --- Stack (heights) ----------------------------------------------------------
+# TPU parts (printed separately, TPU 95A)
+TPU_GASKET_CLEAR = 0.1  # per side in the groove
+TPU_GASKET_H = 2.0  # in the 1.5 mm groove: ~25% squeeze
+TPU_PLUG_SQUEEZE = 0.15  # per side, press fit into the port opening
+TPU_PLUG_DEPTH = 2.0  # into the 2.4 mm wall
+TPU_PLUG_FLANGE = 1.5  # flange outside, beyond the opening on each side
+TPU_PLUG_FLANGE_T = 1.2
+TPU_PAD_T = 0.6  # roof pad under the base
+
 # Fit test: the base's top band (rim, groove, insert bosses, port), printed with
 # the real lid before committing to the whole base
 FIT_TEST_H = 18.0
@@ -460,7 +469,41 @@ class PuckCase(Project):
         lid_print = Rot(180, 0, 0) * self.lid
         lid_print = Pos(0, 0, -lid_print.bounding_box().min.Z) * lid_print
         tray_print = Pos(0, 0, -S.z_tray) * self.tray
-        return [("lid", lid_print, 1), ("tray", tray_print, 1), ("fittest_rim", self.fit_test_rim, 1)]
+        return [
+            ("lid", lid_print, 1),
+            ("tray", tray_print, 1),
+            ("fittest_rim", self.fit_test_rim, 1),
+            ("tpu_gasket", self.tpu_gasket, 1),
+            ("tpu_usb_plug", self.tpu_usb_plug, 1),
+            ("tpu_pad", self.tpu_pad, 1),
+        ]
+
+    @cached_property
+    def tpu_gasket(self) -> Part:
+        """Lid gasket for the rim groove, printed flat."""
+        ring = band(GROOVE_D0 + TPU_GASKET_CLEAR, GROOVE_D1 - TPU_GASKET_CLEAR)
+        return extrude(ring, TPU_GASKET_H)
+
+    @cached_property
+    def tpu_usb_plug(self) -> Part:
+        """Stopper for the charging port: plug + flange + pull tab with a
+        lanyard hole. Printed flange down."""
+        w, h = USB_PLUG
+        flange = extrude(RectangleRounded(w + 2 * TPU_PLUG_FLANGE, h + 2 * TPU_PLUG_FLANGE,
+                                          USB_PLUG_R + TPU_PLUG_FLANGE), TPU_PLUG_FLANGE_T)
+        plug = Pos(0, 0, TPU_PLUG_FLANGE_T) * extrude(
+            RectangleRounded(w + 2 * TPU_PLUG_SQUEEZE, h + 2 * TPU_PLUG_SQUEEZE, USB_PLUG_R + TPU_PLUG_SQUEEZE),
+            TPU_PLUG_DEPTH)
+        tab_l, tab_w = 10.0, 6.0
+        x0 = (w + 2 * TPU_PLUG_FLANGE) / 2 - 1
+        tab = Pos(x0 + tab_l / 2, 0, 0) * extrude(RectangleRounded(tab_l, tab_w, 2.5), TPU_PLUG_FLANGE_T)
+        tab -= Pos(x0 + tab_l - 3, 0, -1) * Cylinder(1.2, TPU_PLUG_FLANGE_T + 2, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        return flange + plug + tab
+
+    @cached_property
+    def tpu_pad(self) -> Part:
+        """Roof pad: the base's bottom face (inside its chamfer), taped on."""
+        return extrude(profile(WALL - CHAMFER_BOTTOM - 0.5), TPU_PAD_T)
 
     @cached_property
     def fit_test_rim(self) -> Part:
