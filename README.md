@@ -1,5 +1,7 @@
 # Puck
 
+![The assembled puck: charging port and power switch on the side](docs/photos/assembled.jpg)
+
 A battery-powered, magnet-mounted roof puck that streams **GNSS, IMU and
 barometer** data from a car to a laptop over WiFi with accurate timestamps.
 It provides vehicle position and heading for mobile radio direction finding
@@ -35,6 +37,18 @@ ArduPilot are not used.
 | ESP32-C3 firmware | Flashed and running (2026-12-24): AP `puck-89bd`, link to the STM32 on GPIO5/GPIO3 verified both ways (0 errors). Updates over WiFi (OTA). |
 | Dashboard | Working against the live board through the laptop USB bridge. |
 | CR-8 integration | Open: how its DF software takes vehicle position and heading is still to be found out. |
+
+## Build
+
+Prototyped in a day (2026-12-24): parts in the morning, an assembled puck
+streaming over WiFi in the evening.
+
+| | |
+| --- | --- |
+| ![Parts: SpeedyBee F405 Mini, Matek M10Q-5883, step-up](docs/photos/parts.jpg) | ![First flash of the ESP32-C3 through its test pads, under the microscope](docs/photos/c3-flashing.jpg) |
+| Parts: SpeedyBee F405 Mini, Matek M10Q-5883 GNSS, step-up, wiring | First flash of the onboard ESP32-C3 through its test pads (Glasgow) |
+| ![Electronics laid out: FC, GNSS, tray with the charger, step-up, switch, battery](docs/photos/electronics.jpg) | ![The same, powered: GNSS module running](docs/photos/electronics-gps.jpg) |
+| Before packing: FC, GNSS, tray with the HW-373 charger, step-up, switch, battery | Powered on battery, GNSS module running |
 
 ## Why this split
 
