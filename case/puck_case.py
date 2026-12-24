@@ -83,8 +83,8 @@ CHG_USB_OVERHANG = 2.0  # receptacle sticks out past the PCB edge (photo)
 CHG_USB = (8.94, 3.2)  # USB-C receptacle width, height
 
 # Battery: one 18650 with welded tabs, lying diagonally on the floor
-CELL_D = 18.6  # with heatshrink (MEASURE)
-CELL_L = 67.0  # with tabs and heatshrink (MEASURE)
+CELL_D = 19.0  # standard 18650 (18.0-18.6) with heatshrink, plus margin
+CELL_L = 66.5  # standard 18650 (65.0-65.5) with thin welded tabs, plus margin
 CELL_END = 3.0  # each end, for the tab-to-wire bends
 CELL_ANGLE = 45.0  # axis direction in plan
 CELL_OFFSET = 1.5  # axis shifted this far toward +y-x, away from the DC-DC
