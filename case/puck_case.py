@@ -71,7 +71,9 @@ FC_PARTS_ABOVE = 5.0  # room left over the board
 FC_HOLE_PITCH = 20.0
 FC_EDGE_GAP = 0.5  # USB-C edge to the rim's inner edge
 FC_USB_Y = 0.0  # MEASURE: receptacle centre along the edge, from the board centre
-FC_USB_Z = 1.6  # MEASURE: receptacle centre above the board's top face (on top: 3.2 / 2)
+FC_USB_Z = 1.6  # receptacle centre above the board's top face (on top: 3.2 / 2)
+FC_USB_OVERHANG = 2.0  # receptacle sticks out past the board edge (owner's photo, ~2 mm)
+FC_USB = (8.94, 3.2)  # receptacle width, height
 
 # Matek M10Q-5883 (listing: 20 x 20 x 12.4 mm)
 GPS = (20.0, 20.0, 12.4)  # incl. its connector (owner); cable may leave any side
@@ -198,7 +200,7 @@ class Stack:
     z_rim = z_rim_slope + RIM_IN
     z_split = z_rim + RIM_H
 
-    fc_x1 = F0 - RIM_IN - FC_EDGE_GAP  # USB-C edge
+    fc_x1 = F0 - RIM_IN - FC_EDGE_GAP - FC_USB_OVERHANG  # board edge; the receptacle reaches the rim's inner edge
     fc_x0 = fc_x1 - FC_X
     fc_cx = (fc_x0 + fc_x1) / 2
 
@@ -435,7 +437,9 @@ class PuckCase(Project):
                 CELL_D / 2 + BAY_GAP + XT30[1] / 2,
                 Box(XT30[0], XT30[1], XT30[2], align=(Align.CENTER, Align.CENTER, Align.MIN)), S.floor),
             "FC": box(S.fc_x0, S.fc_x1, -FC_Y / 2, FC_Y / 2, S.z_fc_bottom - FC_PARTS_BELOW + 0.01, S.z_fc_top)
-            - self._fc_standoff_space(),
+            - self._fc_standoff_space()
+            + box(S.fc_x1 - 7.0, S.fc_x1 + FC_USB_OVERHANG, FC_USB_Y - FC_USB[0] / 2, FC_USB_Y + FC_USB[0] / 2,
+                  S.z_fc_top_face, S.z_fc_top_face + FC_USB[1]),
             "charger": box(cx0, cx1, -CHG[1] / 2, CHG[1] / 2, S.z_tray_top, S.z_tray_top + CHG[2] + CHG_PARTS)
             + box(cx0 - CHG_USB_OVERHANG, cx0 + 7.0, CHG_USB_Y - CHG_USB[0] / 2, CHG_USB_Y + CHG_USB[0] / 2,
                   S.z_tray_top + CHG[2], S.z_tray_top + CHG[2] + CHG_USB[1]),
