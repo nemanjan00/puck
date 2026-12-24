@@ -100,6 +100,7 @@ bridges. Not PLA for use: a roof in summer softens it.
 - [ ] MEASURE: cell length with tabs, XT30 pair, switch depth with lugs, step-up height, HW-373 board, switch, vent
       thread, FC underside/topside part heights, FC USB-C position
 - [ ] Cradle or strap so the cell can't shift (not modelled yet)
-- [ ] Print `puck_case_fittest_rim` + `puck_case_lid`: inserts melt in straight, lid skirt slides in, O-ring cord sits in the groove, M3 x 12 pulls the lid down evenly
+- [x] Printed `puck_case_fittest_rim` + `puck_case_lid` (PETG, 2026-12-24): inserts OK, lid closes; some stringing under the bosses (inside, cosmetic)
+- [ ] Still to check on the real base: M3 x 12 heads flush, O-ring cord seal, USB-C plug through the port
 - [ ] Then the full base and tray
 - [ ] TPU gasket and tethered USB plug once TPU printing works
