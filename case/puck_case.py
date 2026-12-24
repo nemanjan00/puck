@@ -76,6 +76,7 @@ GPS_OVER_FC = 1.0  # gap between the GPS and the FC's top parts
 CHG = (26.0, 17.0, 1.0)  # board L (x), W (y) from the listing; PCB thickness (MEASURE)
 CHG_PARTS = 4.0  # MEASURE: height above the PCB, incl. the USB-C receptacle
 CHG_USB_Z = 1.6  # MEASURE: receptacle centre above the PCB
+CHG_USB_Y = 0.0  # MEASURE: receptacle centre from the board's centreline (not centred on this board)
 
 # Battery: one 18650 with welded tabs, lying diagonally on the floor
 CELL_D = 18.6  # with heatshrink (MEASURE)
@@ -231,7 +232,7 @@ class PuckCase(Project):
             )
 
         # Ports: BMS USB-C at -x; FC USB-C at +x only if FC_PORT
-        part -= self._port(-1, 0.0, S.z_tray_top + CHG[2] + CHG_USB_Z)
+        part -= self._port(-1, CHG_USB_Y, S.z_tray_top + CHG[2] + CHG_USB_Z)
         if FC_PORT:
             part -= self._port(+1, FC_USB_Y, S.z_fc_top_face + FC_USB_Z)
 
