@@ -1,0 +1,6 @@
+# Case dependencies: build123d through the owner's cadlib (github.com/nemanjan00/cad),
+# pinned to a commit. Regenerate requirements.txt with:
+#   uv pip compile requirements.in -c constraints.txt -o requirements.txt --python-version 3.13
+# constraints.txt is the cad repo's requirements.txt (without -e and viewer tools), so
+# build123d and OCP match the versions cadlib is developed against.
+cadlib @ git+https://github.com/nemanjan00/cad.git@e502a315eb9259430d9bd5810ef044d6ce23c065

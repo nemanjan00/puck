@@ -1,0 +1,93 @@
+# Puck case
+
+![assembled](render.svg) ![section](render_section.svg) ![open](render_open.svg)
+
+Round roof puck for the SpeedyBee F405 Mini, the Matek M10Q-5883 GNSS and one
+Li-ion cell, held to the car roof by magnets. About 73 x 85 mm and 40.5 mm
+tall with the default (unmeasured) components.
+
+Three prints:
+
+| Part | What it holds | Print |
+| --- | --- | --- |
+| `puck_case` (base) | battery and step-up in the bay, magnets underneath, ports, switch, vent, O-ring groove, 4 M3 inserts | upright, floor on the bed |
+| `puck_case_tray` | FC on four M2 standoffs (USB-C at the +x flat), TP4056 charger between rails (USB-C at the -x flat) | flat, standoffs up |
+| `puck_case_lid` | GPS in a cradle right under a 1.6 mm flat top skin | upside down, top on the bed |
+
+- The FC and charger go in on the tray, from the top, past the rim and the
+  insert bosses (checked).
+- The seal is a 2 mm O-ring cord (NBR, cut to length and glued into a ring)
+  in the rim's groove; the same groove takes a printed TPU gasket later.
+  The screws are outside the seal ring.
+- USB-C openings are sized for the cable's overmold and take a standard
+  silicone USB-C dust plug while driving.
+- The baro vent is a hole for a membrane vent plug (ePTFE), low on the -x
+  flat; it keeps rain out and lets the barometer see outside pressure.
+- Nothing metal above the GPS: keep the top flat and unpainted.
+
+Frame: z up from the bottom of the base, +x toward the FC's USB-C. Every
+outline is the same circle-with-two-flats shape offset in or out
+(`profile(d)`), so walls, rim and groove stay parallel.
+
+## Build
+
+The model uses [build123d](https://github.com/gumyr/build123d) through
+`cadlib` from [nemanjan00/cad](https://github.com/nemanjan00/cad) (pinned in
+`requirements.in`; versions constrained to that repo's lock, see
+`constraints.txt`). Python 3.13:
+
+```sh
+cd case
+uv venv --python 3.13 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python puck_case.py --no-show            # check + export to build/
+.venv/bin/python puck_case.py --no-show --render   # also redo the README renders
+```
+
+`check()` fails the build if any component's keep-out box hits a printed
+part or another component, if two prints overlap, or if the FC or charger
+can't be lowered in past the rim and bosses.
+
+## Parameters
+
+All at the top of `puck_case.py`. The ones that matter most:
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `R0`, `F0` | 40, 34 | inner wall radius and flats (x = ±F0) |
+| `WALL` | 2.4 | wall thickness |
+| `BATTERY` | 35 x 60 x 10 | cell keep-out (x, y, z), in the bay |
+| `STEPUP` | 16.2 x 34 x 6 | step-up keep-out, in the bay beside the cell |
+| `CHG`, `CHG_PARTS` | 26 x 17.2 x 1.0, 4.0 | charger board and parts height |
+| `FC_PARTS_BELOW/ABOVE` | 2.0 / 4.2 | FC parts under and over the board |
+| `FC_USB_Y`, `FC_USB_Z` | 0, 1.6 | FC USB-C position on its edge |
+| `MAGNET_D`, `MAGNET_H` | 20, 3 | magnet pockets (4) under the floor |
+| `SWITCH_CUT` | 9 x 4.2 | switch opening |
+| `VENT_D` | 6.2 | vent plug thread hole |
+| `INSERT` | M3-0.5-5.7 | heat-set inserts |
+| `GROOVE_*` | 2.2 wide, 1.5 deep | O-ring groove |
+
+## Hardware
+
+- 4x M3 x 10 socket head (ISO 4762) + 4x M3 heat-set insert
+- 4x M2 x 6 into the FC standoffs, 2x M2 x 6 tray to ledges (self-tapping in
+  1.6 mm pilots)
+- 2 mm O-ring cord (about 260 mm for the groove), or a TPU gasket
+- Magnets (4), membrane vent plug, switch, silicone USB-C dust plug(s)
+- Optional: a small O-ring under each M3 head
+
+## Print settings
+
+PETG HF (or ASA), 0.4 mm nozzle, 0.2 mm layers, 4 walls, 25-30% infill. No
+supports: rim, bosses and ledges have 45° undersides; port tops are short
+bridges. Not PLA for use: a roof in summer softens it.
+
+## Status
+
+- [x] Model: base, tray, lid; fit checks pass with the default components
+- [ ] MEASURE: magnets, battery, step-up height, HW-373 board, switch, vent
+      thread, FC underside/topside part heights, FC USB-C position
+- [ ] Decide: one USB-C (FC port, if VBUS is diode-isolated from the 5 V rail)
+      or two (separate charge port, current default)
+- [ ] Print and fit-check; tune `cadlib` tolerances for the inserts
+- [ ] TPU gasket and tethered USB plug once TPU printing works

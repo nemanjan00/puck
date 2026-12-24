@@ -1,0 +1,430 @@
+"""Roof puck case: SpeedyBee F405 Mini + Matek M10Q-5883 + one Li-ion cell.
+
+A round puck with two flats (ports on +x, vent and switch on -x), in three
+prints:
+
+- base: floor with magnet pockets underneath, battery bay, ledges for the
+  tray, and a rim with an O-ring groove and four M3 heat-set inserts
+- tray: sits on the ledges over the battery; carries the FC (USB-C at the +x
+  flat), the TP4056 charger board (USB-C at the -x flat); the step-up lies in
+  the battery bay beside the cell
+- lid: GPS in a cradle right under a thin, flat top skin; four M3 socket head
+  screws from the top into the base inserts, outside the seal ring
+
+Frame: z up from the bottom of the base, x toward the FC's USB-C port, the
+puck's axis at x = y = 0. Every outline is the same "circle with two flats"
+shape, offset in or out (``profile(d)``), so walls, rim and groove stay
+parallel.
+
+Values marked MEASURE are from datasheets or listings, not callipers; check
+them before printing. ``check()`` fails if any component's keep-out box hits
+a printed part or another component.
+"""
+
+import math
+import sys
+from functools import cached_property
+from pathlib import Path
+
+from build123d import *
+from build123d import Shape
+
+from cadlib.fasteners import ClearanceHole, InsertHole, insert, screw
+from cadlib.project import CheckFailed, Project, Render
+
+HERE = Path(__file__).resolve().parent
+
+# --- Shape -------------------------------------------------------------------
+R0 = 40.0  # inner wall radius (round part)
+F0 = 34.0  # inner wall flats at x = +-F0
+WALL = 2.4
+FLOOR_OVER_MAGNET = 1.2  # floor left above a magnet pocket
+CHAMFER_BOTTOM = 1.0
+
+# --- Rim: O-ring cord now, a TPU gasket later --------------------------------
+RIM_IN = 2.2  # rim ledge inward from the inner wall (overhang printed at 45°)
+RIM_H = 3.0  # straight part of the rim, above its 45° underside
+GROOVE_D0 = -1.0  # groove from d = -1.0 ...
+GROOVE_D1 = 1.2  # ... to d = +1.2: 2.2 mm wide, for 2 mm cord
+GROOVE_DEPTH = 1.5  # 2 mm cord squeezed ~25%
+
+# --- Screws: M3 socket head from the lid into heat-set inserts ------------------
+SCREW_ANGLES = (45, 135, 225, 315)
+BOSS_R = 3.5
+BOSS_D = -1.4 - BOSS_R  # boss centre as an offset of the inner wall: overlaps the rim, 0.4 mm inside the groove
+INSERT = "M3-0.5-5.7"  # MEASURE: the inserts in stock (cadlib INSERT_BRAND)
+BOSS_DEPTH = 8.0  # straight part of the base boss below the rim
+SCREW_LEN = 10
+
+# --- Components (MEASURE all of these) -----------------------------------------
+# SpeedyBee F405 Mini (manual: 30 x 32 board, 7.8 mm with parts, M2 on 20 x 20)
+FC_X, FC_Y = 30.0, 32.0  # x across (USB-C edge is a 32 mm edge), y along it
+FC_BOARD_T = 1.6
+FC_PARTS_BELOW = 2.0  # MEASURE
+FC_PARTS_ABOVE = 4.2  # MEASURE (7.8 total)
+FC_HOLE_PITCH = 20.0
+FC_EDGE_GAP = 0.5  # USB-C edge to the rim's inner edge
+FC_USB_Y = 0.0  # MEASURE: receptacle centre along the edge, from the board centre
+FC_USB_Z = 1.6  # MEASURE: receptacle centre above the board's top face (on top: 3.2 / 2)
+
+# Matek M10Q-5883 (listing: 20 x 20 x 12.4 mm)
+GPS = (20.0, 20.0, 12.4)
+GPS_CLEAR = 0.3  # per side in the cradle
+GPS_OVER_FC = 1.0  # gap between the GPS and the FC's top parts
+
+# HW-373 (TP4056 + DW01, USB-C)
+CHG = (26.0, 17.2, 1.0)  # MEASURE: board L (x), W (y), PCB thickness
+CHG_PARTS = 4.0  # MEASURE: height above the PCB, incl. the USB-C receptacle
+CHG_USB_Z = 1.6  # MEASURE: receptacle centre above the PCB
+
+# 600 mA fixed 5 V step-up (Mikroprinc: 34 x 16.2 mm)
+STEPUP = (16.2, 34.0, 6.0)  # x, y, height incl. parts (MEASURE height)
+
+# Battery: not chosen yet; a 1S pouch by default
+BATTERY = (35.0, 60.0, 10.0)  # x, y, z (MEASURE)
+
+# Magnets: not measured yet; bare discs glued into pockets by default
+MAGNET_D = 20.0  # MEASURE
+MAGNET_H = 3.0  # MEASURE
+MAGNET_R = 27.0  # pocket centres from the axis
+MAGNET_ANGLES = (45, 135, 225, 315)
+MAGNET_CLEAR = 0.3  # on the diameter
+
+# Openings
+USB_PLUG = (13.0, 7.2)  # cable overmold + clearance, fits a silicone USB-C dust plug
+USB_PLUG_R = 3.0
+SWITCH_CUT = (9.0, 4.2)  # MEASURE: the switches bought (y x z)
+SWITCH_Y = 16.0
+VENT_D = 6.2  # MEASURE: membrane vent thread (M6 clearance)
+VENT_Y = -16.0
+
+# --- Stack (heights) ----------------------------------------------------------
+TRAY_T = 2.0
+STANDOFF = 2.5  # FC standoffs on the tray (must clear FC_PARTS_BELOW)
+LEDGE_DEPTH = 6.0
+LEDGE_ANGLES = (90, 180, 270)  # none at +x: it would hang over the step-up
+TRAY_SCREW_ANGLES = (90, 270)  # M2 into pilots in these ledges
+TRAY_CLEAR = 0.4  # tray outline inside the rim opening
+M2_PILOT = 1.6  # M2 cuts its thread in PETG (as in the cad repo's saleae case)
+M2_CLEAR = 2.4
+TOP_SKIN = 1.6  # over the GPS patch: thin and flat, nothing metal above
+LID_FILLET = 5.0
+SKIRT_H = 2.0  # lid alignment skirt into the rim opening
+SKIRT_T = 1.6
+SKIRT_CLEAR = 0.3
+
+
+def profile(d: float) -> Sketch:
+    """The puck outline offset by d from the inner wall (d > 0 outward)."""
+    r, f = R0 + d, F0 + d
+    return Circle(r) & Rectangle(2 * f, 3 * r)
+
+
+def band(d0: float, d1: float) -> Sketch:
+    return profile(d1) - profile(d0)
+
+
+def polar(r: float, angle: float, z: float = 0) -> Pos:
+    a = math.radians(angle)
+    return Pos(r * math.cos(a), r * math.sin(a), z)
+
+
+def boss_outline(angle: float, grow: float = 0.0) -> Sketch:
+    """Boss circle plus a web out to the wall (a D shape), for one screw."""
+    r_s = R0 + BOSS_D
+    web = Pos((r_s + R0 + 1) / 2, 0) * Rectangle(R0 + 1 - r_s, 2 * (BOSS_R + grow))
+    return Rot(0, 0, angle) * (Pos(r_s, 0) * Circle(BOSS_R + grow) + web)
+
+
+def box(x0, x1, y0, y1, z0, z1) -> Part:
+    return Pos((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2) * Box(x1 - x0, y1 - y0, z1 - z0)
+
+
+class Stack:
+    """All heights and component positions, derived from the parameters."""
+
+    floor = MAGNET_H + FLOOR_OVER_MAGNET
+    bay_h = max(BATTERY[2], STEPUP[2]) + 1.0
+    z_tray = floor + bay_h  # tray underside, ledge tops
+    z_tray_top = z_tray + TRAY_T
+    z_fc_bottom = z_tray_top + STANDOFF
+    z_fc_top_face = z_fc_bottom + FC_BOARD_T
+    z_fc_top = z_fc_top_face + FC_PARTS_ABOVE
+    z_gps_bottom = z_fc_top + GPS_OVER_FC
+    z_lid_inner = z_gps_bottom + GPS[2]
+    z_top = z_lid_inner + TOP_SKIN
+    # Rim: its 45° underside starts above the FC; split at its top
+    z_rim_slope = z_fc_top + 0.5
+    z_rim = z_rim_slope + RIM_IN
+    z_split = z_rim + RIM_H
+
+    fc_x1 = F0 - RIM_IN - FC_EDGE_GAP  # USB-C edge
+    fc_x0 = fc_x1 - FC_X
+    fc_cx = (fc_x0 + fc_x1) / 2
+
+    @classmethod
+    def boss_r(cls) -> float:
+        return R0 + BOSS_D
+
+
+S = Stack
+
+
+class PuckCase(Project):
+    """Roof puck case: base (main part), tray and lid."""
+
+    @property
+    def name(self) -> str:
+        return "puck_case"
+
+    @property
+    def build_dir(self) -> Path:
+        return HERE / "build"
+
+    # --- base -------------------------------------------------------------
+
+    def build(self) -> Part:
+        return self.base
+
+    @cached_property
+    def base(self) -> Part:
+        outer = extrude(profile(WALL), S.z_split)
+        outer = chamfer(outer.edges().group_by(Axis.Z)[0], CHAMFER_BOTTOM)
+
+        # Cavity: straight bay, 45° under the rim, then the rim opening
+        lower = Pos(0, 0, S.floor) * extrude(profile(0), S.z_rim_slope - S.floor)
+        slope = loft([Pos(0, 0, S.z_rim_slope) * profile(0), Pos(0, 0, S.z_rim) * profile(-RIM_IN)])
+        upper = Pos(0, 0, S.z_rim) * extrude(profile(-RIM_IN), S.z_split - S.z_rim + 1)
+        part = outer - lower - slope - upper
+
+        # Insert bosses with a web to the wall; the underside rises at 45°
+        # from the wall inward, so they print without supports
+        r_in = R0 + BOSS_D - BOSS_R
+        z_wall = S.z_split - BOSS_DEPTH - (R0 - r_in)
+        below = Pos(0, 0, z_wall - 10) * Cone(R0 + 10, 0, R0 + 10, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        for a in SCREW_ANGLES:
+            boss = Pos(0, 0, z_wall) * extrude(boss_outline(a), S.z_split - z_wall)
+            part += (boss - below) & extrude(profile(0.1), S.z_split)
+
+        # Ledges for the tray, 45° underneath
+        for a in LEDGE_ANGLES:
+            part += self._ledge(a)
+
+        # O-ring groove in the rim's top face
+        part -= Pos(0, 0, S.z_split - GROOVE_DEPTH) * extrude(band(GROOVE_D0, GROOVE_D1), GROOVE_DEPTH + 1)
+
+        # Magnet pockets from below
+        for a in MAGNET_ANGLES:
+            part -= polar(MAGNET_R, a, -1) * Cylinder(
+                (MAGNET_D + MAGNET_CLEAR) / 2, MAGNET_H + 1, align=(Align.CENTER, Align.CENTER, Align.MIN)
+            )
+
+        # Ports: FC USB-C at +x, charger USB-C at -x
+        part -= self._port(+1, FC_USB_Y, S.z_fc_top_face + FC_USB_Z)
+        part -= self._port(-1, 0.0, S.z_tray_top + CHG[2] + CHG_USB_Z)
+
+        # Switch and baro vent at -x, in the bay
+        z_mid = S.floor + S.bay_h / 2
+        wall_x = -(F0 + WALL / 2)
+        part -= Pos(wall_x, SWITCH_Y, z_mid) * Box(WALL + 2, *SWITCH_CUT)
+        part -= Pos(wall_x, VENT_Y, z_mid) * Rot(0, 90, 0) * Cylinder(VENT_D / 2, WALL + 2)
+
+        with BuildPart() as bp:
+            add(part)  # noqa: build123d 0.13 add()
+            for a in SCREW_ANGLES:
+                with Locations(polar(S.boss_r(), a, S.z_split)):
+                    InsertHole(insert(INSERT))
+            for a in TRAY_SCREW_ANGLES:
+                with Locations(polar(self._tray_screw_r, a, S.z_tray)):
+                    Hole(M2_PILOT / 2, 4.0)
+        return bp.part
+
+    @property
+    def _tray_screw_r(self) -> float:
+        return R0 - LEDGE_DEPTH / 2 - 0.5
+
+    def _ledge(self, angle: float) -> Part:
+        """Gusset against the wall: flat top at the tray's underside, 2 mm
+        straight, then a 45° underside back to the wall (no supports)."""
+        width = 10.0
+        d = LEDGE_DEPTH
+        section = Polygon((0, 0), (-d, 0), (-d, -2), (0, -2 - d), align=None)  # x inward, y = z
+        block = extrude(Plane.XZ * section, width / 2, both=True)
+        r_wall = F0 if abs(math.cos(math.radians(angle))) > 0.99 else R0
+        placed = polar(r_wall + 1, angle, S.z_tray) * Rot(0, 0, angle) * Pos(1, 0, 0) * block
+        return placed & extrude(profile(0.5), S.z_split)
+
+    def _port(self, side: int, y: float, z: float) -> Part:
+        w, h = USB_PLUG
+        plane = Plane(origin=(side * (F0 - 3), y, z), x_dir=(0, 1, 0), z_dir=(side, 0, 0))
+        return extrude(plane * RectangleRounded(w, h, USB_PLUG_R), WALL + 6)
+
+    # --- tray -------------------------------------------------------------
+
+    @cached_property
+    def tray(self) -> Part:
+        """In the assembled position; printed as is (flat, standoffs up)."""
+        outline = profile(-RIM_IN - TRAY_CLEAR)
+        for a in SCREW_ANGLES:
+            outline -= boss_outline(a, TRAY_CLEAR)
+        part = Pos(0, 0, S.z_tray) * extrude(outline, TRAY_T)
+
+        # FC standoffs with M2 pilots
+        for dx in (-FC_HOLE_PITCH / 2, FC_HOLE_PITCH / 2):
+            for dy in (-FC_HOLE_PITCH / 2, FC_HOLE_PITCH / 2):
+                at = Pos(S.fc_cx + dx, dy, S.z_tray_top)
+                part += at * Cylinder(2.5, STANDOFF, align=(Align.CENTER, Align.CENTER, Align.MIN))
+                part -= at * Pos(0, 0, -TRAY_T + 0.6) * Cylinder(
+                    M2_PILOT / 2, STANDOFF + TRAY_T, align=(Align.CENTER, Align.CENTER, Align.MIN)
+                )
+
+        # Charger: rails along its long sides and a stop at its inner end
+        cx0, cx1 = self._chg_x
+        rail_h = CHG[2] + 0.8
+        for side in (-1, 1):
+            y = side * (CHG[1] / 2 + 0.3 + 0.6)
+            part += box(cx0 + 2, cx1, y - 0.6, y + 0.6, S.z_tray_top, S.z_tray_top + rail_h)
+        part += box(cx1 + 0.3, cx1 + 1.5, -CHG[1] / 2, CHG[1] / 2, S.z_tray_top, S.z_tray_top + rail_h)
+
+        # Wire passes: battery to charger, step-up to FC
+        part -= box(cx1 + 2.5, cx1 + 8.5, -6, 6, S.z_tray - 1, S.z_tray_top + 1)
+        part -= box(S.fc_x0 + 6, S.fc_x0 + 18, FC_Y / 2 + 1.5, FC_Y / 2 + 5.5, S.z_tray - 1, S.z_tray_top + 1)
+
+        # M2 clearance into the ledges
+        for a in TRAY_SCREW_ANGLES:
+            part -= polar(self._tray_screw_r, a, S.z_tray - 1) * Cylinder(
+                M2_CLEAR / 2, TRAY_T + 2, align=(Align.CENTER, Align.CENTER, Align.MIN)
+            )
+        return part
+
+    @property
+    def _chg_x(self) -> tuple[float, float]:
+        x0 = -(F0 - RIM_IN - FC_EDGE_GAP)  # USB-C edge at the rim's inner edge, like the FC
+        return x0, x0 + CHG[0]
+
+    # --- lid --------------------------------------------------------------
+
+    @cached_property
+    def lid(self) -> Part:
+        """In the assembled position (exported upside down for printing)."""
+        height = S.z_top - S.z_split
+        part = Pos(0, 0, S.z_split) * extrude(profile(WALL), height)
+        part = fillet(part.edges().group_by(Axis.Z)[-1], LID_FILLET)
+        part -= Pos(0, 0, S.z_split - 1) * extrude(profile(-RIM_IN), S.z_lid_inner - S.z_split + 1)
+
+        # Screw bosses down to the split
+        for a in SCREW_ANGLES:
+            part += polar(S.boss_r(), a, S.z_split) * Cylinder(
+                BOSS_R, S.z_lid_inner - S.z_split, align=(Align.CENTER, Align.CENTER, Align.MIN)
+            ) & extrude(profile(0), S.z_top)
+
+        # Alignment skirt into the rim opening, notched at the bosses
+        d_out = -RIM_IN - SKIRT_CLEAR
+        joint = 1.5  # above the split, the skirt widens out to the lid wall
+        skirt = Pos(0, 0, S.z_split - SKIRT_H) * extrude(band(d_out - SKIRT_T, d_out), SKIRT_H + joint)
+        skirt += Pos(0, 0, S.z_split) * extrude(band(d_out - SKIRT_T, -RIM_IN + 0.5), joint)
+        for a in SCREW_ANGLES:
+            skirt -= Pos(0, 0, S.z_split - SKIRT_H - 1) * extrude(boss_outline(a, 0.5), SKIRT_H + 1)
+        part += skirt
+
+        # GPS cradle: walls hanging from the top skin, slot for the cable at -x
+        gx, gy = GPS[0] + 2 * GPS_CLEAR, GPS[1] + 2 * GPS_CLEAR
+        depth = GPS[2] * 0.5
+        cradle = Pos(0, 0, S.z_lid_inner - depth) * (
+            extrude(Rectangle(gx + 3.2, gy + 3.2) - Rectangle(gx, gy), depth)
+        )
+        cradle -= box(-gx / 2 - 3, -gx / 2 + 0.5, -4, 4, S.z_lid_inner - depth - 1, S.z_lid_inner)
+        part += cradle
+
+        with BuildPart() as bp:
+            add(part)  # noqa: build123d 0.13 add()
+            for a in SCREW_ANGLES:
+                with Locations(polar(S.boss_r(), a, S.z_top)):
+                    ClearanceHole(screw("M3", SCREW_LEN))
+        return bp.part
+
+    # --- components (keep-outs) -----------------------------------------
+
+    @cached_property
+    def components(self) -> dict[str, Part]:
+        cx0, cx1 = self._chg_x
+        su_x1 = F0 - 0.5
+        return {
+            "battery": box(-BATTERY[0] / 2 - 2.5, BATTERY[0] / 2 - 2.5, -BATTERY[1] / 2, BATTERY[1] / 2,
+                           S.floor, S.floor + BATTERY[2]),
+            "step-up": box(su_x1 - STEPUP[0], su_x1, -STEPUP[1] / 2, STEPUP[1] / 2, S.floor, S.floor + STEPUP[2]),
+            "FC": box(S.fc_x0, S.fc_x1, -FC_Y / 2, FC_Y / 2, S.z_fc_bottom - FC_PARTS_BELOW + 0.01, S.z_fc_top)
+            - self._fc_standoff_space(),
+            "charger": box(cx0, cx1, -CHG[1] / 2, CHG[1] / 2, S.z_tray_top, S.z_tray_top + CHG[2] + CHG_PARTS),
+            "GPS": box(-GPS[0] / 2, GPS[0] / 2, -GPS[1] / 2, GPS[1] / 2, S.z_gps_bottom, S.z_lid_inner),
+        }
+
+    def _fc_standoff_space(self) -> Part:
+        """The FC's underside parts sit between its standoffs, not on them."""
+        part = None
+        for dx in (-FC_HOLE_PITCH / 2, FC_HOLE_PITCH / 2):
+            for dy in (-FC_HOLE_PITCH / 2, FC_HOLE_PITCH / 2):
+                c = Pos(S.fc_cx + dx, dy, S.z_tray_top) * Cylinder(3.0, STANDOFF, align=(Align.CENTER, Align.CENTER, Align.MIN))
+                part = c if part is None else part + c
+        return part
+
+    # --- project ----------------------------------------------------------
+
+    def extra_parts(self) -> list[tuple[str, Part, int]]:
+        lid_print = Rot(180, 0, 0) * self.lid
+        lid_print = Pos(0, 0, -lid_print.bounding_box().min.Z) * lid_print
+        tray_print = Pos(0, 0, -S.z_tray) * self.tray
+        return [("lid", lid_print, 1), ("tray", tray_print, 1)]
+
+    def check(self) -> None:
+        problems = []
+        if FC_PARTS_BELOW > STANDOFF - 0.3:
+            problems.append(f"FC underside parts ({FC_PARTS_BELOW}) need standoffs >= {FC_PARTS_BELOW + 0.3}")
+        prints = {"base": self.base, "tray": self.tray, "lid": self.lid}
+        comps = self.components
+        for cname, comp in comps.items():
+            for pname, part in prints.items():
+                v = (comp & part).volume
+                if v > 0.01:
+                    problems.append(f"{cname} hits the {pname} ({v:.2f} mm³)")
+        names = list(comps)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                v = (comps[a] & comps[b]).volume
+                if v > 0.01:
+                    problems.append(f"{a} and {b} overlap ({v:.2f} mm³)")
+        for a, b in (("base", "tray"), ("base", "lid"), ("tray", "lid")):
+            v = (prints[a] & prints[b]).volume
+            if v > 0.01:
+                problems.append(f"{a} and {b} overlap ({v:.2f} mm³)")
+        # The tray goes in from the top with the FC and charger on it: their
+        # footprints must clear the rim and bosses all the way up
+        for name in ("FC", "charger"):
+            bb = comps[name].bounding_box()
+            column = box(bb.min.X, bb.max.X, bb.min.Y, bb.max.Y, bb.min.Z, S.z_split + 1)
+            v = (column & self.base).volume
+            if v > 0.01:
+                problems.append(f"{name} can't be lowered in past the rim or bosses ({v:.2f} mm³)")
+        if problems:
+            raise CheckFailed("; ".join(problems))
+        bb = self.base.bounding_box()
+        print(f"  puck: {bb.size.X:.1f} x {bb.size.Y:.1f} mm, {S.z_top:.1f} mm tall "
+              f"(split at {S.z_split:.1f}, tray at {S.z_tray:.1f})")
+
+    def preview(self) -> list[tuple[str, Shape, float]]:
+        return [("base", self.base, 1.0), ("tray", self.tray, 1.0), ("lid", self.lid, 0.4)] + [
+            (n, c, 0.6) for n, c in self.components.items()
+        ]
+
+    def renders(self) -> list[Render]:
+        cut = Pos(0, -100, 0) * Box(300, 200, 200)
+        section = [s - cut for s in (self.base, self.tray, self.lid)] + [c - cut for c in self.components.values()]
+        return [
+            Render("render.svg", [self.base, self.tray, self.lid]),
+            Render("render_section.svg", section, direction=(0, -1, 0.35)),
+            Render("render_open.svg", [self.base, self.tray] + list(self.components.values())),
+        ]
+
+
+if __name__ == "__main__":
+    sys.exit(PuckCase.main())

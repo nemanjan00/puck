@@ -173,6 +173,9 @@ cell ─ B+/B− ─> TP4056 + DW01 (HW-373) ─ OUT+ ─> switch ─> 5 V step-
 
 ### Mounting
 
+The case is in [`case/`](case/): a round puck in three prints (base,
+tray, lid), parametric build123d, with fit checks.
+
 Put it at the centre of the roof with a clear sky view. Mount it rigidly,
 since any rocking goes straight into the IMU. Keep it well away from the DF
 array, or in its exact centre. Use ASA, not PLA, for the enclosure, and add
@@ -308,6 +311,7 @@ proto/     wire protocol shared by all sides
 stm32/     STM32F405 firmware (libopencm3)
 esp32c3/   ESP32-C3 firmware (ESP-IDF); www/ holds the built dashboard
 web/       dashboard and laptop-side USB to WebSocket bridge (Node)
+case/      3D-printed case (build123d)
 tools/     host tools
 manuals/   board manual, not in git
 ref/       local reference material (Betaflight, ArduPilot, qrp, backups), not in git
