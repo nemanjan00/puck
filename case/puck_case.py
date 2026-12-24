@@ -75,7 +75,7 @@ GPS_OVER_FC = 1.0  # gap between the GPS and the FC's top parts
 # HW-373 v1.2.1 (TP4056 + protection: 2.5 V cutoff, 3 A; pads IN, BAT, OUT; USB-C on a short end)
 CHG = (26.0, 17.0, 1.0)  # board L (x), W (y) from the listing; PCB thickness (MEASURE)
 CHG_PARTS = 4.0  # MEASURE: height above the PCB, incl. the USB-C receptacle
-CHG_USB_Z = 1.6  # MEASURE: receptacle centre above the PCB
+CHG_USB_Z = 1.6  # receptacle centre above the PCB: top-mounted (sits on the PCB, no board cutout), 3.2 / 2
 CHG_USB_Y = 0.0  # receptacle centred on the short edge (owner's photo, +-0.2 mm)
 CHG_USB_OVERHANG = 2.0  # receptacle sticks out past the PCB edge (photo)
 CHG_USB = (8.94, 3.2)  # USB-C receptacle width, height
