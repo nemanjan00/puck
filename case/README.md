@@ -61,7 +61,7 @@ All at the top of `puck_case.py`. The ones that matter most:
 | `CHG`, `CHG_PARTS` | 26 x 17.2 x 1.0, 4.0 | charger board and parts height |
 | `FC_PARTS_BELOW/ABOVE` | 2.0 / 4.2 | FC parts under and over the board |
 | `FC_USB_Y`, `FC_USB_Z` | 0, 1.6 | FC USB-C position on its edge |
-| `MAGNET_D`, `MAGNET_H` | 20, 3 | magnet pockets (4) under the floor |
+| `MAGNET` | 17 x 7 x 5 (measured) | block magnets (4) in pockets open from below, 17 x 7 face on the roof |
 | `SWITCH_CUT` | 9 x 4.2 | switch opening |
 | `VENT_D` | 6.2 | vent plug thread hole |
 | `INSERT` | M3-0.5-5.7 | heat-set inserts |
@@ -73,7 +73,7 @@ All at the top of `puck_case.py`. The ones that matter most:
 - 4x M2 x 6 into the FC standoffs, 2x M2 x 6 tray to ledges (self-tapping in
   1.6 mm pilots)
 - 2 mm O-ring cord (about 260 mm for the groove), or a TPU gasket
-- Magnets (4), membrane vent plug, switch, silicone USB-C dust plug(s)
+- 4 block magnets 17 x 7 x 5 (glued in, e.g. epoxy; a thin rubber pad over the bottom protects the paint), membrane vent plug, switch, silicone USB-C dust plug(s)
 - Optional: a small O-ring under each M3 head
 
 ## Print settings
@@ -85,7 +85,8 @@ bridges. Not PLA for use: a roof in summer softens it.
 ## Status
 
 - [x] Model: base, tray, lid; fit checks pass with the default components
-- [ ] MEASURE: magnets, battery, step-up height, HW-373 board, switch, vent
+- [x] Magnets measured: 17 x 7 x 5 blocks
+- [ ] MEASURE: battery, step-up height, HW-373 board, switch, vent
       thread, FC underside/topside part heights, FC USB-C position
 - [ ] Decide: one USB-C (FC port, if VBUS is diode-isolated from the 5 V rail)
       or two (separate charge port, current default)

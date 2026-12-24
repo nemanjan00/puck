@@ -83,12 +83,12 @@ STEPUP = (16.2, 34.0, 6.0)  # x, y, height incl. parts (MEASURE height)
 # Battery: not chosen yet; a 1S pouch by default
 BATTERY = (35.0, 60.0, 10.0)  # x, y, z (MEASURE)
 
-# Magnets: not measured yet; bare discs glued into pockets by default
-MAGNET_D = 20.0  # MEASURE
-MAGNET_H = 3.0  # MEASURE
+# Magnets: block magnets (owner, measured), glued into pockets open from below,
+# the 17 x 7 face against the roof (strongest hold), long side tangential
+MAGNET = (17.0, 7.0, 5.0)  # length, width, height
 MAGNET_R = 27.0  # pocket centres from the axis
 MAGNET_ANGLES = (45, 135, 225, 315)
-MAGNET_CLEAR = 0.3  # on the diameter
+MAGNET_CLEAR = 0.3  # added to length and width
 
 # Openings
 USB_PLUG = (13.0, 7.2)  # cable overmold + clearance, fits a silicone USB-C dust plug
@@ -143,7 +143,7 @@ def box(x0, x1, y0, y1, z0, z1) -> Part:
 class Stack:
     """All heights and component positions, derived from the parameters."""
 
-    floor = MAGNET_H + FLOOR_OVER_MAGNET
+    floor = MAGNET[2] + FLOOR_OVER_MAGNET
     bay_h = max(BATTERY[2], STEPUP[2]) + 1.0
     z_tray = floor + bay_h  # tray underside, ledge tops
     z_tray_top = z_tray + TRAY_T
@@ -215,8 +215,9 @@ class PuckCase(Project):
 
         # Magnet pockets from below
         for a in MAGNET_ANGLES:
-            part -= polar(MAGNET_R, a, -1) * Cylinder(
-                (MAGNET_D + MAGNET_CLEAR) / 2, MAGNET_H + 1, align=(Align.CENTER, Align.CENTER, Align.MIN)
+            part -= polar(MAGNET_R, a, -1) * Rot(0, 0, a + 90) * Box(
+                MAGNET[0] + MAGNET_CLEAR, MAGNET[1] + MAGNET_CLEAR, MAGNET[2] + 1,
+                align=(Align.CENTER, Align.CENTER, Align.MIN),
             )
 
         # Ports: FC USB-C at +x, charger USB-C at -x
