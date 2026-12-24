@@ -12,7 +12,7 @@ Three prints:
 | --- | --- | --- |
 | `puck_case` (base) | 18650 lying diagonally on the floor, DC-DC and XT30 in the triangles beside it, magnets underneath, BMS USB-C opening, switch, vent, O-ring groove, 4 M3 inserts | upright, floor on the bed |
 | `puck_case_tray` | FC on four M2 standoffs, BMS (TP4056 + DW01, HW-373) between rails with its USB-C at the -x flat | flat, standoffs up |
-| `puck_case_lid` | GPS in a cradle right under a 1.6 mm flat top skin | upside down, top on the bed |
+| `puck_case_lid` | GPS (20 x 20 x 12.4 incl. connector) between four corner posts right under a 1.6 mm flat top skin; the cable can leave any side | upside down, top on the bed |
 
 - The FC and charger go in on the tray, from the top, past the rim and the
   insert bosses (checked).
@@ -22,8 +22,8 @@ Three prints:
 - The BMS's USB-C is the only port through the wall (charging); it is sized
   for the cable's overmold and takes a silicone USB-C dust plug while
   driving. The FC's USB stays inside, behind the lid (`FC_PORT` opens it).
-- The baro vent is a hole for a membrane vent plug (ePTFE), low on the -x
-  flat; it keeps rain out and lets the barometer see outside pressure.
+- No vent for now (`VENT`): the barometer reads the air inside the sealed case.
+  A membrane vent plug (ePTFE) on the -x flat can be switched on later.
 - Nothing metal above the GPS: keep the top flat and unpainted.
 
 Frame: z up from the bottom of the base, +x toward the FC's USB-C. Every
@@ -63,12 +63,12 @@ All at the top of `puck_case.py`. The ones that matter most:
 | `XT30` | 16 x 10 x 5.2 | mated XT30 keep-out, on the other side of the cell |
 | `FC_PORT` | off | open the FC's USB-C through the +x flat too |
 | `CHG`, `CHG_PARTS` | 26 x 17.2 x 1.0, 4.0 | charger board and parts height |
-| `FC_PARTS_BELOW/ABOVE` | 2.0 / 4.2 | FC parts under and over the board |
+| `FC_PARTS_BELOW/ABOVE`, `STANDOFF` | 2.0 / 5.0, 3.0 | room left under and over the FC |
 | `FC_USB_Y`, `FC_USB_Z` | 0, 1.6 | FC USB-C position on its edge |
 | `MAGNET` | 17 x 7 x 5 (measured) | block magnets (4) in pockets open from inside over a 0.8 mm skin, held by crush ribs |
 | `SWITCH_*` | body 10.5 x 5.8, ears 20, window 6.26, knob 3 x 5 (measured) | slide switch on the inside of the -x flat, M2 into the wall pad |
-| `VENT_D` | 6.2 | vent plug thread hole |
-| `INSERT` | M3-0.5-5.7 | heat-set inserts |
+| `VENT` | off | membrane vent hole (`VENT_D` 6.2 for M6) |
+| `SCREW_MODE` | insert | `insert`: M3 heat-set inserts (`INSERT`); `tap`: M3 cut into a 2.5 mm pilot |
 | `GROOVE_*` | 2.2 wide, 1.5 deep | O-ring groove |
 
 ## Hardware

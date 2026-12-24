@@ -51,7 +51,10 @@ GROOVE_DEPTH = 1.5  # 2 mm cord squeezed ~25%
 SCREW_ANGLES = (45, 135, 225, 315)
 BOSS_R = 3.5
 BOSS_D = -1.4 - BOSS_R  # boss centre as an offset of the inner wall: overlaps the rim, 0.4 mm inside the groove
+SCREW_MODE = "insert"  # "insert": M3 heat-set inserts (lid opened often: FC USB is inside); "tap": M3 cut into PETG
 INSERT = "M3-0.5-5.7"  # MEASURE: the inserts in stock (cadlib INSERT_BRAND)
+TAP_PILOT = 2.5  # M3 self-tapping pilot in PETG
+TAP_DEPTH = 7.0
 BOSS_DEPTH = 8.0  # straight part of the base boss below the rim
 SCREW_LEN = 10
 
@@ -59,21 +62,21 @@ SCREW_LEN = 10
 # SpeedyBee F405 Mini (manual: 30 x 32 board, 7.8 mm with parts, M2 on 20 x 20)
 FC_X, FC_Y = 30.0, 32.0  # x across (USB-C edge is a 32 mm edge), y along it
 FC_BOARD_T = 1.6
-FC_PARTS_BELOW = 2.0  # MEASURE
-FC_PARTS_ABOVE = 4.2  # MEASURE (7.8 total)
+FC_PARTS_BELOW = 2.0  # room left under the board (owner: "leave some room"; manual: 7.8 total)
+FC_PARTS_ABOVE = 5.0  # room left over the board
 FC_HOLE_PITCH = 20.0
 FC_EDGE_GAP = 0.5  # USB-C edge to the rim's inner edge
 FC_USB_Y = 0.0  # MEASURE: receptacle centre along the edge, from the board centre
 FC_USB_Z = 1.6  # MEASURE: receptacle centre above the board's top face (on top: 3.2 / 2)
 
 # Matek M10Q-5883 (listing: 20 x 20 x 12.4 mm)
-GPS = (20.0, 20.0, 12.4)
+GPS = (20.0, 20.0, 12.4)  # incl. its connector (owner); cable may leave any side
 GPS_CLEAR = 0.3  # per side in the cradle
 GPS_OVER_FC = 1.0  # gap between the GPS and the FC's top parts
 
 # HW-373 v1.2.1 (TP4056 + protection: 2.5 V cutoff, 3 A; pads IN, BAT, OUT; USB-C on a short end)
 CHG = (26.0, 17.0, 1.0)  # board L (x), W (y) from the listing; 1.0 mm PCB (owner, measured)
-CHG_PARTS = 4.0  # MEASURE: height above the PCB, incl. the USB-C receptacle
+CHG_PARTS = 3.2  # height above the PCB, incl. the USB-C receptacle (owner: 4.2 total with the 1.0 PCB)
 CHG_USB_Z = 1.6  # receptacle centre above the PCB: top-mounted (sits on the PCB, no board cutout), 3.2 / 2
 CHG_USB_Y = 0.0  # receptacle centred on the short edge (owner's photo, +-0.2 mm)
 CHG_USB_OVERHANG = 2.0  # receptacle sticks out past the PCB edge (photo)
@@ -123,12 +126,13 @@ SWITCH_DEPTH = 8.0  # MEASURE: body + solder lugs, inward from the wall
 SWITCH_CLEAR = 0.2  # per side, around the knob's window
 SWITCH_PAD = 1.0  # extra wall under the switch
 SWITCH_Y = 10.0
-VENT_D = 6.2  # MEASURE: membrane vent thread (M6 clearance)
+VENT = False  # membrane vent plug: not for now (the baro then reads the air inside)
+VENT_D = 6.2  # vent thread clearance (M6), if VENT
 VENT_Y = -16.0
 
 # --- Stack (heights) ----------------------------------------------------------
 TRAY_T = 2.0
-STANDOFF = 2.5  # FC standoffs on the tray (must clear FC_PARTS_BELOW)
+STANDOFF = 3.0  # FC standoffs on the tray (must clear FC_PARTS_BELOW)
 LEDGE_DEPTH = 6.0
 LEDGE_ANGLES = (90, 180, 270)  # none at +x: it would hang over the step-up
 TRAY_SCREW_ANGLES = (90, 270)  # M2 into pilots in these ledges
@@ -257,13 +261,17 @@ class PuckCase(Project):
         part += Pos(-F0 + SWITCH_PAD / 2, SWITCH_Y, z_mid) * Box(SWITCH_PAD, pad_w, SWITCH_BODY[1] + 2)
         slot = (SWITCH_WINDOW + 2 * SWITCH_CLEAR, SWITCH_KNOB[0] + 2 * SWITCH_CLEAR)
         part -= Pos(-F0 - WALL / 2 + SWITCH_PAD / 2, SWITCH_Y, z_mid) * Box(WALL + SWITCH_PAD + 2, *slot)
-        part -= Pos(wall_x, VENT_Y, z_mid) * Rot(0, 90, 0) * Cylinder(VENT_D / 2, WALL + 2)
+        if VENT:
+            part -= Pos(wall_x, VENT_Y, z_mid) * Rot(0, 90, 0) * Cylinder(VENT_D / 2, WALL + 2)
 
         with BuildPart() as bp:
             add(part)  # noqa: build123d 0.13 add()
             for a in SCREW_ANGLES:
                 with Locations(polar(S.boss_r(), a, S.z_split)):
-                    InsertHole(insert(INSERT))
+                    if SCREW_MODE == "insert":
+                        InsertHole(insert(INSERT))
+                    else:
+                        Hole(TAP_PILOT / 2, TAP_DEPTH)
             for a in TRAY_SCREW_ANGLES:
                 with Locations(polar(self._tray_screw_r, a, S.z_tray)):
                     Hole(M2_PILOT / 2, 4.0)
@@ -380,13 +388,18 @@ class PuckCase(Project):
             skirt -= Pos(0, 0, S.z_split - SKIRT_H - 1) * extrude(boss_outline(a, 0.5), SKIRT_H + 1)
         part += skirt
 
-        # GPS cradle: walls hanging from the top skin, slot for the cable at -x
+        # GPS cradle: four L-shaped corner posts hanging from the top skin,
+        # so the cable can leave from any side
         gx, gy = GPS[0] + 2 * GPS_CLEAR, GPS[1] + 2 * GPS_CLEAR
         depth = GPS[2] * 0.5
-        cradle = Pos(0, 0, S.z_lid_inner - depth) * (
-            extrude(Rectangle(gx + 3.2, gy + 3.2) - Rectangle(gx, gy), depth)
-        )
-        cradle -= box(-gx / 2 - 3, -gx / 2 + 0.5, -4, 4, S.z_lid_inner - depth - 1, S.z_lid_inner)
+        wall, leg = 1.6, 5.0
+        frame = Rectangle(gx + 2 * wall, gy + 2 * wall) - Rectangle(gx, gy)
+        corners = None
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                c = Pos(sx * (gx / 2 + wall - leg / 2), sy * (gy / 2 + wall - leg / 2)) * Rectangle(leg, leg)
+                corners = c if corners is None else corners + c
+        cradle = Pos(0, 0, S.z_lid_inner - depth) * extrude(frame & corners, depth)
         part += cradle
 
         with BuildPart() as bp:
