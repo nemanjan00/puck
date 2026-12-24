@@ -105,6 +105,10 @@ const createLink = () => {
 				store.pvtTime = Date.now();
 				onGpsTime(message);
 			}
+			if(message.sky) {
+				store.sky = Object.freeze(message.sky);
+				store.skyTime = Date.now();
+			}
 			if(message.version) {
 				store.gnssVersion = message.version;
 			}

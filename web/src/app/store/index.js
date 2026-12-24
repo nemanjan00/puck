@@ -17,6 +17,8 @@ const store = state({
 	baro: null,
 	mag: null,
 	pvt: null,
+	sky: null,
+	skyTime: 0,
 	pvtTime: 0,
 	gnssVersion: "",
 	pps: null,

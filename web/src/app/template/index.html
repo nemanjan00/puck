@@ -137,6 +137,15 @@ input {
 .networks .ssid { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .join { display: flex; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
 .map { display: inline-block; margin-top: 8px; color: var(--accent); }
+.sky-wrap { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.sky { width: 180px; max-width: 100%; flex: none; }
+.sky-ring { fill: none; stroke: var(--line); stroke-width: 0.8; }
+.sky-label { fill: var(--bad); font: 600 7px system-ui, sans-serif; text-anchor: middle; }
+.sky-id { fill: var(--muted); font: 5px ui-monospace, Menlo, monospace; text-anchor: middle; }
+.cno { flex: 1; min-width: 160px; height: 120px; display: flex; align-items: flex-end; gap: 3px; }
+.cno-bar { flex: 1; max-width: 16px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.cno-fill { width: 100%; border: 1px solid; border-radius: 2px 2px 0 0; min-height: 2px; }
+.cno-bar span { font: 9px ui-monospace, Menlo, monospace; color: var(--muted); margin-top: 2px; }
 
 /* Phones: two tiles per row, tighter type; the instruments sit side by side */
 @media (max-width: 520px) {

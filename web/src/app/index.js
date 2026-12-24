@@ -10,6 +10,7 @@ const header = require("./views/header");
 const telemetry = require("./views/telemetry");
 const imu = require("./views/imu");
 const gnss = require("./views/gnss");
+const satellites = require("./views/satellites");
 const sensors = require("./views/sensors");
 const system = require("./views/system");
 const wifi = require("./views/wifi");
@@ -22,6 +23,7 @@ mount(document.body, () => {
 		el("div", { class: "panels" },
 			imu(),
 			gnss(),
+			satellites(),
 			sensors(),
 			system(link),
 			wifi(link)));

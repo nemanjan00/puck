@@ -62,6 +62,36 @@ const navPvt = (payload) => {
 	};
 };
 
+const GNSS_NAMES = { 0: "GPS", 1: "SBAS", 2: "Galileo", 3: "BeiDou", 4: "IMES", 5: "QZSS", 6: "GLONASS", 7: "NavIC" };
+
+/* UBX-NAV-SAT: every satellite the receiver tracks */
+const navSat = (payload) => {
+	const dv = view(payload);
+	const count = dv.getUint8(5);
+	const sats = Array.from({ length: count })
+		.map((_, i) => 8 + 12 * i)
+		.filter((offset) => offset + 12 <= payload.length)
+		.map((offset) => {
+			const flags = dv.getUint32(offset + 8, true);
+			const gnssId = dv.getUint8(offset);
+			return {
+				gnss: GNSS_NAMES[gnssId] || "GNSS " + gnssId,
+				gnssId: gnssId,
+				svId: dv.getUint8(offset + 1),
+				cno: dv.getUint8(offset + 2),
+				elevation: dv.getInt8(offset + 3),
+				azimuth: dv.getInt16(offset + 4, true),
+				quality: flags & 0x07,
+				used: (flags & 0x08) !== 0,
+				healthy: ((flags >> 4) & 0x03) !== 2
+			};
+		});
+	return {
+		iTOW: dv.getUint32(0, true),
+		sats: sats
+	};
+};
+
 const decoders = {};
 
 decoders[types.IMU] = (payload) => {
@@ -96,6 +126,8 @@ decoders[types.UBX] = (payload) => {
 
 	if(cls === 0x01 && id === 0x07 && body.length >= 92) {
 		message.pvt = navPvt(body);
+	} else if(cls === 0x01 && id === 0x35 && body.length >= 8) {
+		message.sky = navSat(body);
 	} else if(cls === 0x0A && id === 0x04) {
 		message.version = ascii(body.subarray(0, 30)).split("\0")[0];
 	}
@@ -302,6 +334,7 @@ const wifiConfig = (options) => {
 module.exports = {
 	decode: decode,
 	navPvt: navPvt,
+	navSat: navSat,
 	timesync: timesync,
 	imuRate: imuRate,
 	espReset: espReset,

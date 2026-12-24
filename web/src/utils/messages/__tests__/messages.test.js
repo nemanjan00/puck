@@ -53,6 +53,31 @@ describe("messages", () => {
 		expect(ubx.pvt.heading).toBeCloseTo(90.12345);
 	});
 
+	test("decodes NAV-SAT inside a UBX frame", () => {
+		const frame = frameOf(protocol.types.UBX, (dv) => {
+			dv.setUint8(8, 0x01);
+			dv.setUint8(9, 0x35);
+			const sat = 10;
+			dv.setUint8(sat + 5, 2);
+			dv.setUint8(sat + 8, 0);
+			dv.setUint8(sat + 9, 12);
+			dv.setUint8(sat + 10, 41);
+			dv.setInt8(sat + 11, 63);
+			dv.setInt16(sat + 12, 250, true);
+			dv.setUint32(sat + 16, 0x0f, true);
+			dv.setUint8(sat + 20, 2);
+			dv.setUint8(sat + 21, 7);
+			dv.setUint8(sat + 22, 18);
+			dv.setInt8(sat + 23, 5);
+			dv.setInt16(sat + 24, 30, true);
+			dv.setUint32(sat + 28, 0x01, true);
+		}, 10 + 8 + 24);
+		const sky = messages.decode(frame).sky;
+		expect(sky.sats).toHaveLength(2);
+		expect(sky.sats[0]).toMatchObject({ gnss: "GPS", svId: 12, cno: 41, elevation: 63, azimuth: 250, used: true });
+		expect(sky.sats[1]).toMatchObject({ gnss: "Galileo", svId: 7, cno: 18, used: false });
+	});
+
 	test("decodes MAG", () => {
 		const frame = frameOf(protocol.types.MAG, (dv) => {
 			dv.setBigUint64(0, 7n, true);

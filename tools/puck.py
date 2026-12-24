@@ -129,6 +129,12 @@ def describe(t, p):
         body = p[10:]
         if (cls, id_) == (0x01, 0x07) and len(body) >= 92:
             return f"UBX t={ts} " + nav_pvt(body)
+        if (cls, id_) == (0x01, 0x35) and len(body) >= 8:
+            n = body[5]
+            sats = [body[8 + 12 * i: 20 + 12 * i] for i in range(n) if 20 + 12 * i <= len(body)]
+            used = sum(1 for b in sats if struct.unpack_from("<I", b, 8)[0] & 0x08)
+            best = sorted((b[2] for b in sats), reverse=True)[:4]
+            return f"UBX t={ts} NAV-SAT {len(sats)} tracked, {used} used, best C/N0 {best} dBHz"
         if cls == 0x0A and id_ == 0x04:
             return f"UBX t={ts} MON-VER " + body[:30].split(b"\0")[0].decode(errors="replace")
         return f"UBX t={ts} {cls:02x}-{id_:02x} len={len(body)}"
