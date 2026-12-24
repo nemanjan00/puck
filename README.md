@@ -45,8 +45,8 @@ firmware for both chips, dashboard, printed case, streaming over WiFi.
 
 | | |
 | --- | --- |
-| ![Parts: SpeedyBee F405 Mini, Matek M10Q-5883, step-up](docs/photos/parts.jpg) | ![First flash of the ESP32-C3 through its test pads, under the microscope](docs/photos/c3-flashing.jpg) |
-| Parts: SpeedyBee F405 Mini, Matek M10Q-5883 GNSS, step-up, wiring | First flash of the onboard ESP32-C3 through its test pads (Glasgow) |
+| ![Parts: SpeedyBee F405 Mini, Matek M10Q-5883, step-up](docs/photos/parts.jpg) | ![First flash of the ESP32-C3 with pogo pins on its package pins, under the microscope](docs/photos/c3-flashing.jpg) |
+| Parts: SpeedyBee F405 Mini, Matek M10Q-5883 GNSS, step-up, wiring | First flash of the onboard ESP32-C3: pogo pins on the package pins (Glasgow) |
 | ![Electronics laid out: FC, GNSS, tray with the charger, step-up, switch, battery](docs/photos/electronics.jpg) | ![The same, powered: GNSS module running](docs/photos/electronics-gps.jpg) |
 | Before packing: FC, GNSS, tray with the HW-373 charger, step-up, switch, battery | Powered on battery, GNSS module running |
 
@@ -241,8 +241,9 @@ cd esp32c3
 uv tool run --python 3.12 --from platformio pio run
 ```
 
-**First flash** (done once, 2026-12-24) goes through the C3's own UART0 test
-pads; the STM32 link is on its application UART (GPIO5/GPIO3), no STM32 pin
+**First flash** (done once, 2026-12-24) goes through the C3's UART0 on its
+marked `T`/`R` pads, with BOOT and EN reached by **pogo pins pressed on the
+solder fillets of the ESP32-C3 package pins** (no test points for them); the STM32 link is on its application UART (GPIO5/GPIO3), no STM32 pin
 reaches GPIO9, and the STM32's PB11 did not reset the C3 reliably. What
 worked on this board:
 
@@ -250,8 +251,8 @@ worked on this board:
 | --- | --- | --- |
 | U0TXD (GPIO21) | gold pad `T` by the chip (top) | adapter RX |
 | U0RXD (GPIO20) | gold pad `R` | adapter TX |
-| GPIO9 (BOOT) | package pin 15 (test point under it on the bottom) | held low during the reset (Glasgow) |
-| CHIP_EN (RST) | package pin 7 | shorted to GND by hand for the reset |
+| GPIO9 (BOOT) | package pin 15, pogo pin on its solder fillet | held low during the reset (Glasgow) |
+| CHIP_EN (RST) | package pin 7, pogo pin on its solder fillet | shorted to GND by hand for the reset |
 
 The ROM banner on `T` at 115200 tells the boot mode: `boot:0xf
 (SPI_FAST_FLASH_BOOT)` is normal, `boot:0x7 (DOWNLOAD...)` is download mode.

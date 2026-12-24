@@ -14,7 +14,7 @@ Roof-mounted GNSS/IMU/baro puck for mobile DF (Dragon Labs CR-8). See README.md.
 ## Where we left off (2026-12-24, evening)
 
 - Assembled and working in the first printed case: STM32 fw 5 (NAV-SAT at 1 Hz), C3 fw 5 (WS desync fix, 17 dBm in client mode), dashboard with the satellites panel. Puck on WiFi as 10.69.2.78.
-- C3 first flash was via its UART0 test pads with the Glasgow on the lab host (nemanjan00@10.69.1.91); see README. All later updates of both chips are OTA. Stock C3 image: `ref/c3_stock_backup.bin`.
+- C3 first flash: UART0 on the `T`/`R` pads, BOOT (pin 15) and EN (pin 7) by pogo pins on the package pins' solder fillets, with the Glasgow on the lab host (nemanjan00@10.69.1.91); see README. All later updates of both chips are OTA. Stock C3 image: `ref/c3_stock_backup.bin`.
 - Soak test running overnight (`tools/soak.py`, logs in `logs/`, ends ~09:00 2026-12-25); review it before the case swap.
 - Case: reprint of the base with `BAY_MARGIN` 4.0 (3 mm taller bay); FC mounted with self-tapping screws.
 - GNSS signal weak indoors (C/N0 under 31, jamInd low, so not self-interference); needs an open-sky check. Battery tile shows VBAT (~5.3 V back-fed from the 5 V rail), not the cell.
