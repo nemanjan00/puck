@@ -31,7 +31,8 @@
 
 #define DYNMODEL_AUTOMOTIVE 4
 
-static const uint32_t probe_bauds[] = {38400, 9600, 115200, 230400, 57600, 460800};
+/* Matek M10Q-5883 ships at 9600, most other M10 boards at 38400 or 115200 */
+static const uint32_t probe_bauds[] = {9600, 38400, 115200, 230400, 57600, 460800};
 #define N_PROBE (sizeof(probe_bauds) / sizeof(probe_bauds[0]))
 
 typedef enum {

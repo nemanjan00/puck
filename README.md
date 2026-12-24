@@ -12,7 +12,7 @@ It is built from off-the-shelf drone parts:
 | Part | Role |
 | --- | --- |
 | SpeedyBee F405 Mini flight controller | STM32F405 + ICM-42688P IMU + DPS310 barometer + onboard ESP32-C3 |
-| u-blox M10 GNSS module | Position and velocity, 10 Hz |
+| Matek M10Q-5883 (u-blox SAM-M10Q + QMC5883L compass) | Position and velocity, 10 Hz; the compass is not used |
 | Battery + 5 V supply | See [Power](#power) |
 
 Both microcontrollers run custom firmware from this repo; Betaflight and
@@ -133,8 +133,15 @@ manual for this board.
 | Battery sense | PC0, 1:11 divider | VBAT |
 | Status LED | PC13 | blue LED |
 
-The GPS goes on the `4V5 G T6 R6` pads on the bottom-left edge. Leave its
-compass (`DA CL`) unconnected.
+The Matek M10Q-5883 goes on the `4V5 G T6 R6` pads on the bottom-left edge:
+module `5V` to `4V5`, `G` to `G`, `TX` to `R6`, `RX` to `T6`. Leave its compass
+(`DA CL`) unconnected. The module ships at 9600 baud with NMEA; the firmware
+finds it and reconfigures it at every boot (230400 baud, UBX only, 10 Hz,
+GPS + Galileo, automotive dynamic model).
+
+The module has no PPS pad: the SAM-M10Q timepulse only drives its green PPS
+LED. Tapping that signal into R2 gives exact GPS time, but check on the
+module that it is a clean 3.3 V signal first.
 
 LEDs: red is power, green is the C3's Bluetooth status in the stock C3
 firmware, blue is driven by this firmware: a short blink once per second when
