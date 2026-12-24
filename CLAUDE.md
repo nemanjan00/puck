@@ -11,9 +11,10 @@ Roof-mounted GNSS/IMU/baro puck for mobile DF (Dragon Labs CR-8). See README.md.
 - Never call `usb_poll()` (or anything that does) from USB callbacks: libopencm3's poll is not re-entrant. Defer to the main loop.
 - `ref/` holds local reference material (Betaflight, ArduPilot hwdef, qrp, flash backups) and is not committed.
 
-## Where we left off (2026-12-24)
+## Where we left off (2026-12-24, evening)
 
-- STM32 firmware runs on the board (IMU, baro, status, USB, DFU reboot, watchdog). GNSS (Matek M10Q-5883) not soldered yet.
-- Onboard ESP32-C3 flashed with our firmware (2026-12-24) via its UART0 test pads (`T`=GPIO21, `R`=GPIO20): BOOT = package pin 15 held low by the Glasgow on the lab host (nemanjan00@10.69.1.91, tools in `~/.local/share/gw-venv`, esptool in `/tmp/esp-venv`), reset = pin 7 shorted to GND by hand. AP `puck-89bd`; STM32 link on GPIO5/3 works both ways. Stock image backed up: `ref/c3_stock_backup.bin`. Further C3 updates: OTA (dashboard button or `curl /ota`). The STM32's PB11 reset of the C3 is unreliable; reset by pin 7 or USB replug.
-- Glasgow CLI was reinstalled with pipx on uv's Python 3.13 (the old venv broke when system Python became 3.14); the venv's old `uart.bin` is backed up at `~/glasgow-uart.bin.bak`.
-- Case (`case/`): all parts measured except the insert OD (assumed 5 mm). Next: print `puck_case_fittest_rim` + `puck_case_lid`. FC USB stays inside (take it apart to flash the STM32); BMS USB-C is the only port.
+- Assembled and working in the first printed case: STM32 fw 5 (NAV-SAT at 1 Hz), C3 fw 5 (WS desync fix, 17 dBm in client mode), dashboard with the satellites panel. Puck on WiFi as 10.69.2.78.
+- C3 first flash was via its UART0 test pads with the Glasgow on the lab host (nemanjan00@10.69.1.91); see README. All later updates of both chips are OTA. Stock C3 image: `ref/c3_stock_backup.bin`.
+- Soak test running overnight (`tools/soak.py`, logs in `logs/`, ends ~09:00 2026-12-25); review it before the case swap.
+- Case: reprint of the base with `BAY_MARGIN` 4.0 (3 mm taller bay); FC mounted with self-tapping screws.
+- GNSS signal weak indoors (C/N0 under 31, jamInd low, so not self-interference); needs an open-sky check. Battery tile shows VBAT (~5.3 V back-fed from the 5 V rail), not the cell.
