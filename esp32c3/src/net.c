@@ -135,7 +135,7 @@ static void wifi_start(void)
 
 	/* Power save adds 100+ ms of latency on received packets */
 	esp_wifi_set_ps(WIFI_PS_NONE);
-	esp_wifi_set_max_tx_power(WIFI_MAX_TX_POWER_QDBM);
+	esp_wifi_set_max_tx_power(wifi_mode == 2 ? WIFI_TX_POWER_STA_QDBM : WIFI_TX_POWER_AP_QDBM);
 }
 
 static void udp_task(void *arg)

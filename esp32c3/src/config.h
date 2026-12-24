@@ -1,6 +1,6 @@
 #pragma once
 
-#define FW_VERSION 3
+#define FW_VERSION 5
 
 /*
  * UART to the STM32 (its UART4: PA0 TX, PA1 RX). On the F405 V4 these go to
@@ -21,11 +21,13 @@
 #define MAX_UDP_CLIENTS 4
 
 /*
- * Max TX power in 0.25 dBm steps. The laptop is a metre or two away, and
- * lower power means lower current peaks for a small boost converter.
- * 44 = 11 dBm (full power is 80 = 20 dBm).
+ * Max TX power in 0.25 dBm steps (80 = 20 dBm, the maximum). Own AP: the
+ * laptop or phone is a metre away, so keep it low (smaller current peaks
+ * for a small boost converter). Client mode: the router may be rooms away
+ * and our data is uplink, so more.
  */
-#define WIFI_MAX_TX_POWER_QDBM 44
+#define WIFI_TX_POWER_AP_QDBM 44 /* 11 dBm */
+#define WIFI_TX_POWER_STA_QDBM 68 /* 17 dBm */
 
 /*
  * UDP frames are collected for this long and sent as one datagram: ~4x fewer
@@ -39,6 +41,9 @@
 /* WebSocket frames are batched for this long to keep packet rate sane */
 #define WS_BATCH_MS 20
 #define WS_BATCH_MAX 4096
+/* The dashboard plots at 10 Hz: pass 1 in N IMU frames to WebSocket clients
+ * (UDP keeps all of them). 4 = 50 Hz, ~70% less WebSocket traffic. */
+#define WS_IMU_DIV 4
 
 /* New firmware is marked good after running this long */
 #define OTA_CONFIRM_MS 10000

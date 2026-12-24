@@ -167,8 +167,13 @@ static void flush_work(void *arg)
 			ws_fds[i] = 0;
 			continue;
 		}
-		if (httpd_ws_send_frame_async(server, fd, &f) != ESP_OK)
+		if (httpd_ws_send_frame_async(server, fd, &f) != ESP_OK) {
+			/* Possibly sent in part: the stream is out of step now, so close
+			 * it; the page reconnects instead of reading garbage */
 			drops++;
+			ws_fds[i] = 0;
+			httpd_sess_trigger_close(server, fd);
+		}
 	}
 	free(job);
 	flush_pending = 0;
@@ -179,7 +184,9 @@ static void flush_task(void *arg)
 	for (;;) {
 		vTaskDelay(pdMS_TO_TICKS(WS_BATCH_MS));
 		if (!web_clients()) {
+			xSemaphoreTake(lock, portMAX_DELAY);
 			batch_len = 0;
+			xSemaphoreGive(lock);
 			continue;
 		}
 		if (flush_pending) {
@@ -210,7 +217,10 @@ static void flush_task(void *arg)
 
 void web_queue(const uint8_t *frame, size_t len)
 {
+	static uint32_t imu_count;
 	if (!server || !web_clients())
+		return;
+	if (len > 4 && frame[4] == PUCK_MSG_IMU && (imu_count++ % WS_IMU_DIV) != 0)
 		return;
 	xSemaphoreTake(lock, portMAX_DELAY);
 	if (batch_len + len <= sizeof(batch)) {
