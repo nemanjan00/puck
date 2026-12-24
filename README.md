@@ -59,8 +59,10 @@ All data travels as framed binary messages defined in
 A5 5A | len u16 | type u8 | seq u8 | payload | crc16 (CCITT-FALSE over len..payload)
 ```
 
-Little endian. Over UDP, each datagram is one frame. Over WebSocket and USB,
-messages carry a stream of whole frames (WebSocket batches every 20 ms).
+Little endian. Every transport carries whole frames back to back: UDP
+datagrams are batched every 10 ms (at most 1400 bytes), WebSocket messages
+every 20 ms, USB is a plain stream. Batching only delays delivery; each frame
+keeps its own timestamp.
 
 ### Messages
 
@@ -149,10 +151,25 @@ GNSS data is flowing, fast blink when not, solid in C3 bridge mode.
 
 ### Power
 
-The board's onboard regulators need a 3S-6S input. For a 1S cell, feed a
-regulated 5 V (boost converter) into a 5 V pad, or use a USB power bank. Do
-not connect the cell to VBAT as well when feeding 5 V; the battery reading
-then shows "USB".
+The board's onboard regulators need a 3S-6S input, or 5 V on a 5 V pad / USB.
+The puck runs from one Li-ion cell:
+
+```
+cell ─ B+/B− ─> TP4056 + DW01 (HW-373) ─ OUT+ ─> switch ─> 5 V step-up ─> 5V pad + G
+                       └─ USB-C charging (works with the switch off)
+```
+
+- The step-up must handle the C3's WiFi peaks (about 450 mA total at 5 V).
+  A 600 mA fixed 5 V module works with 1000 µF / 10 V across its output next
+  to the board; a 2 A MT3608 has more margin (set it to 5.0-5.1 V before
+  connecting).
+- Do not connect the cell to VBAT; the battery reading then shows "USB".
+- Expected draw is roughly 180-210 mA at 5 V, about 1.1 W from the cell:
+  about 6 h from 2000 mAh, 8-10 h from a 3000-3500 mAh 18650 (estimates,
+  not measured yet).
+- To keep current peaks low, the STM32 runs at 84 MHz, the C3 limits its TX
+  power to 11 dBm (`WIFI_MAX_TX_POWER_QDBM` in `esp32c3/src/config.h`) and
+  batches UDP frames.
 
 ### Mounting
 

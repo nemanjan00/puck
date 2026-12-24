@@ -422,7 +422,8 @@ int main(void)
 	backup_access();
 	read_reset_cause();
 
-	rcc_clock_setup_pll(&rcc_hse_8mhz_3v3[RCC_CLOCK_3V3_168MHZ]);
+	/* 84 MHz is plenty and saves ~20 mA; APB1/APB2/USB clocks match the 168 MHz setup */
+	rcc_clock_setup_pll(&rcc_hse_8mhz_3v3[RCC_CLOCK_3V3_84MHZ]);
 	rcc_periph_clock_enable(RCC_GPIOA);
 	rcc_periph_clock_enable(RCC_GPIOB);
 	rcc_periph_clock_enable(RCC_GPIOC);

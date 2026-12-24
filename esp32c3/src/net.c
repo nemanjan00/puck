@@ -10,6 +10,7 @@
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "nvs.h"
@@ -134,6 +135,7 @@ static void wifi_start(void)
 
 	/* Power save adds 100+ ms of latency on received packets */
 	esp_wifi_set_ps(WIFI_PS_NONE);
+	esp_wifi_set_max_tx_power(WIFI_MAX_TX_POWER_QDBM);
 }
 
 static void udp_task(void *arg)
@@ -189,25 +191,59 @@ void net_handle_input(const uint8_t *data, size_t len)
 	}
 }
 
+static void udp_send(const uint8_t *data, size_t len)
+{
+	if (sock < 0 || !len)
+		return;
+	int64_t now = esp_timer_get_time();
+	client_t snapshot[MAX_UDP_CLIENTS];
+	portENTER_CRITICAL(&clients_lock);
+	memcpy(snapshot, clients, sizeof(snapshot));
+	portEXIT_CRITICAL(&clients_lock);
+
+	for (int i = 0; i < MAX_UDP_CLIENTS; i++) {
+		if (!snapshot[i].last_seen_us || now - snapshot[i].last_seen_us > CLIENT_TIMEOUT_MS * 1000LL)
+			continue;
+		int r = sendto(sock, data, len, MSG_DONTWAIT, (struct sockaddr *)&snapshot[i].addr, sizeof(snapshot[i].addr));
+		if (r < 0)
+			udp_drops++;
+		else
+			udp_tx++;
+	}
+}
+
+static uint8_t udp_batch[UDP_BATCH_MAX];
+static size_t udp_batch_len;
+static SemaphoreHandle_t udp_lock;
+
+/* Caller holds udp_lock */
+static void udp_flush_locked(void)
+{
+	udp_send(udp_batch, udp_batch_len);
+	udp_batch_len = 0;
+}
+
+static void udp_flush_task(void *arg)
+{
+	for (;;) {
+		vTaskDelay(pdMS_TO_TICKS(UDP_BATCH_MS));
+		xSemaphoreTake(udp_lock, portMAX_DELAY);
+		udp_flush_locked();
+		xSemaphoreGive(udp_lock);
+	}
+}
+
 void net_broadcast(const uint8_t *frame, size_t len)
 {
-	if (sock >= 0) {
-		int64_t now = esp_timer_get_time();
-		client_t snapshot[MAX_UDP_CLIENTS];
-		portENTER_CRITICAL(&clients_lock);
-		memcpy(snapshot, clients, sizeof(snapshot));
-		portEXIT_CRITICAL(&clients_lock);
-
-		for (int i = 0; i < MAX_UDP_CLIENTS; i++) {
-			if (!snapshot[i].last_seen_us || now - snapshot[i].last_seen_us > CLIENT_TIMEOUT_MS * 1000LL)
-				continue;
-			int r = sendto(sock, frame, len, MSG_DONTWAIT, (struct sockaddr *)&snapshot[i].addr,
-				sizeof(snapshot[i].addr));
-			if (r < 0)
-				udp_drops++;
-			else
-				udp_tx++;
-		}
+	if (UDP_BATCH_MS == 0 || len > UDP_BATCH_MAX || !udp_lock) {
+		udp_send(frame, len);
+	} else {
+		xSemaphoreTake(udp_lock, portMAX_DELAY);
+		if (udp_batch_len + len > UDP_BATCH_MAX)
+			udp_flush_locked();
+		memcpy(udp_batch + udp_batch_len, frame, len);
+		udp_batch_len += len;
+		xSemaphoreGive(udp_lock);
 	}
 	web_queue(frame, len);
 }
@@ -227,6 +263,10 @@ void net_init(void)
 	int tos = 0xC0;
 	setsockopt(sock, IPPROTO_IP, IP_TOS, &tos, sizeof(tos));
 	xTaskCreate(udp_task, "udp", 4096, NULL, 10, NULL);
+	if (UDP_BATCH_MS > 0) {
+		udp_lock = xSemaphoreCreateMutex();
+		xTaskCreate(udp_flush_task, "udp_flush", 3072, NULL, 9, NULL);
+	}
 }
 
 size_t net_scan(uint8_t *out, size_t max)

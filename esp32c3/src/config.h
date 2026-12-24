@@ -20,6 +20,22 @@
 #define CLIENT_TIMEOUT_MS 5000
 #define MAX_UDP_CLIENTS 4
 
+/*
+ * Max TX power in 0.25 dBm steps. The laptop is a metre or two away, and
+ * lower power means lower current peaks for a small boost converter.
+ * 44 = 11 dBm (full power is 80 = 20 dBm).
+ */
+#define WIFI_MAX_TX_POWER_QDBM 44
+
+/*
+ * UDP frames are collected for this long and sent as one datagram: ~4x fewer
+ * transmissions than one frame per datagram, for 10 ms of added latency.
+ * Every frame carries its own timestamp, so this does not affect timing.
+ * 0 sends every frame on its own.
+ */
+#define UDP_BATCH_MS 10
+#define UDP_BATCH_MAX 1400
+
 /* WebSocket frames are batched for this long to keep packet rate sane */
 #define WS_BATCH_MS 20
 #define WS_BATCH_MAX 4096
