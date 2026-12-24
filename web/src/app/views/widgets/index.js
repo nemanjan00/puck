@@ -36,6 +36,26 @@ const fixed = (value, digits, unit) => {
 	return value.toFixed(digits) + (unit ? " " + unit : "");
 };
 
+const FIGURE_SPACE = "\u2007";
+
+/**
+ * Number with a sign and a fixed width, so live values don't change length
+ * (and lines don't rewrap) as they move: "+ 9.8", "−13.4".
+ * @param {number} value
+ * @param {number} digits decimals
+ * @param {number} intWidth digits reserved before the point
+ */
+const signed = (value, digits, intWidth) => {
+	if(value === null || value === undefined || Number.isNaN(value)) {
+		return "—";
+	}
+	const sign = value < 0 ? "\u2212" : "+";
+	const body = Math.abs(value).toFixed(digits);
+	const intPart = body.split(".")[0];
+	const pad = FIGURE_SPACE.repeat(Math.max(0, intWidth - intPart.length));
+	return sign + pad + body;
+};
+
 const extent = (seriesList) => {
 	const values = seriesList.reduce((all, values) => {
 		return all.concat(values);
@@ -50,12 +70,13 @@ const extent = (seriesList) => {
 };
 
 /**
- * Three axes layered on one shared y scale, plus a legend with live values.
+ * Three axes layered on one shared y scale, plus a legend with live values
+ * (fixed width; the unit belongs in the chart's heading).
  * @param {function(): number[][]} source thunk returning [x[], y[], z[]]
- * @param {string} unit
  * @param {number} digits
+ * @param {number} intWidth digits reserved before the point
  */
-const triChart = (source, unit, digits) => {
+const triChart = (source, digits, intWidth) => {
 	const domain = () => extent(source());
 	const layers = AXES.map((_, axis) => {
 		return spark(() => source()[axis], {
@@ -70,7 +91,7 @@ const triChart = (source, unit, digits) => {
 		const index = AXES.indexOf(axis);
 		return el("span", { style: "color: " + COLORS[index] }, () => {
 			const values = source()[index];
-			return axis + " " + fixed(values[values.length - 1], digits, unit);
+			return axis + " " + signed(values[values.length - 1], digits, intWidth);
 		});
 	});
 	return el("div", { class: "chart" },
@@ -83,5 +104,6 @@ module.exports = {
 	field: field,
 	flag: flag,
 	fixed: fixed,
+	signed: signed,
 	triChart: triChart
 };

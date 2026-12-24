@@ -64,14 +64,17 @@ h3 { font-size: 12px; color: var(--muted); margin: 14px 0 6px; font-weight: 600;
 .tile.bad { border-left-color: var(--bad); }
 .tile-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .tile-value {
+	white-space: pre;
 	font: 600 34px/1.1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 	font-variant-numeric: tabular-nums;
 	margin-top: auto;
 }
 .tile-unit { font-size: 14px; color: var(--muted); margin-left: 6px; font-weight: 400; }
-.tile-sub { font-size: 12px; color: var(--muted); min-height: 1.4em; font-variant-numeric: tabular-nums; }
+.tile-sub { font-size: 12px; color: var(--muted); min-height: 1.4em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tile-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .instrument { grid-row: span 2; align-items: center; }
 .instrument .tile-label { align-self: flex-start; }
+.instrument .tile-sub { font-family: ui-monospace, Menlo, monospace; white-space: pre; }
 .instrument.dim .dial { opacity: 0.4; }
 .dial { width: 100%; max-width: 190px; margin: 6px 0; }
 .dial-ring { fill: none; stroke: var(--line); stroke-width: 2; }
@@ -97,7 +100,8 @@ h3 { font-size: 12px; color: var(--muted); margin: 14px 0 6px; font-weight: 600;
 .plot { position: relative; height: 110px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 .chart.small .plot { height: 70px; }
 .plot svg { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); }
-.legend { display: flex; gap: 14px; font: 12px ui-monospace, Menlo, monospace; margin-top: 4px; }
+.legend { display: flex; gap: 10px; font: 12px ui-monospace, Menlo, monospace; margin-top: 4px; white-space: pre; font-variant-numeric: tabular-nums; }
+.legend span { flex: 1; white-space: pre; }
 .flags { display: flex; gap: 6px; flex-wrap: wrap; }
 .flag { padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
 .flag.ok { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }

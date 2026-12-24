@@ -82,7 +82,7 @@ const horizon = () => {
 	const roll = () => (tilt() ? tilt().roll : 0);
 	const pitch = () => (tilt() ? tilt().pitch : 0);
 	return el("div", { class: "tile instrument" },
-		el("div", { class: "tile-label" }, "Attitude (▲ forward)"),
+		el("div", { class: "tile-label" }, "Attitude: nose up +, right +"),
 		el("svg", { viewBox: "-60 -60 120 120", class: "dial" },
 			el("defs", {}, el("clipPath", { id: "horizon-clip" }, el("circle", { r: 54 }))),
 			el("g", { "clip-path": "url(#horizon-clip)" },
@@ -92,12 +92,8 @@ const horizon = () => {
 					el("line", { x1: -120, y1: 0, x2: 120, y2: 0, class: "horizon-line" }))),
 			el("circle", { r: 54, class: "dial-ring" }),
 			el("path", { d: "M-30 0 H-10 L0 8 L10 0 H30", class: "aircraft" })),
-		el("div", { class: "tile-sub" }, () => {
-			if(!tilt()) {
-				return "—";
-			}
-			return "pitch " + fixed(tilt().pitch, 1) + "° (nose up +)  roll " + fixed(tilt().roll, 1) + "° (right +)";
-		}));
+		el("div", { class: "tile-sub" }, () => "pitch " + widgets.signed(tilt() && tilt().pitch, 1, 2) + "°"),
+		el("div", { class: "tile-sub" }, () => "roll\u2007" + widgets.signed(tilt() && tilt().roll, 1, 3) + "°"));
 };
 
 const telemetry = () => {
@@ -133,7 +129,7 @@ const telemetry = () => {
 		}),
 		tile({
 			label: "Yaw rate (left +)",
-			value: () => (store.imu ? fixed(attitude.toBoard(store.imu.gyro)[2] * DEG, 1) : "—"),
+			value: () => (store.imu ? widgets.signed(attitude.toBoard(store.imu.gyro)[2] * DEG, 1, 2) : "—"),
 			unit: "°/s",
 			sub: () => (store.imu ? fixed(Math.hypot(...store.imu.accel) / 9.80665, 3, "g") : "")
 		}),
