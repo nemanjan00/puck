@@ -12,7 +12,8 @@ const STATUS_FLAGS = {
 	gpsConfigured: 1 << 2,
 	bridge: 1 << 3,
 	usb: 1 << 4,
-	baro: 1 << 5
+	baro: 1 << 5,
+	mag: 1 << 6
 };
 
 const FIX_TYPES = ["no fix", "dead reckoning", "2D", "3D", "GNSS + DR", "time only"];
@@ -172,6 +173,20 @@ decoders[types.BARO] = (payload) => {
 		t: u64(dv, 0),
 		pressure: dv.getFloat32(8, true),
 		temp: dv.getFloat32(12, true)
+	};
+};
+
+decoders[types.MAG] = (payload) => {
+	const dv = view(payload);
+	const field = [0, 1, 2].map((i) => {
+		return dv.getFloat32(8 + 4 * i, true);
+	});
+	return {
+		kind: "mag",
+		t: u64(dv, 0),
+		field: field,
+		strength: Math.hypot(...field),
+		overflow: dv.getUint8(20) !== 0
 	};
 };
 

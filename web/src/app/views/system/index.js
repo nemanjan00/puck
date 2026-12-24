@@ -27,6 +27,7 @@ const system = (link) => {
 			widgets.flag("Baro", () => Boolean(store.status && store.status.flags.baro)),
 			widgets.flag("GNSS", () => Boolean(store.status && store.status.flags.gps)),
 			widgets.flag("GNSS cfg", () => Boolean(store.status && store.status.flags.gpsConfigured)),
+			widgets.flag("Compass", () => Boolean(store.status && store.status.flags.mag)),
 			widgets.flag("C3", () => Boolean(store.c3))),
 		el("h3", {}, "STM32"),
 		counter("Uptime", (s) => fixed(s.t / 1e6, 0, "s")),

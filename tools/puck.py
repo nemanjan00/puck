@@ -18,7 +18,7 @@ import time
 SYNC = b"\xa5\x5a"
 UDP_PORT = 4210
 
-MSG_IMU, MSG_UBX, MSG_PPS, MSG_STATUS, MSG_TIMESYNC, MSG_LOG, MSG_ACK, MSG_BARO = range(1, 9)
+MSG_IMU, MSG_UBX, MSG_PPS, MSG_STATUS, MSG_TIMESYNC, MSG_LOG, MSG_ACK, MSG_BARO, MSG_MAG = range(1, 10)
 MSG_C3_STATUS, MSG_C3_ACK, MSG_C3_LOG = 0x40, 0x41, 0x42
 CMD_TIMESYNC, CMD_IMU_RATE, CMD_GPS_UBX, CMD_REBOOT, CMD_ESP_BRIDGE, CMD_ESP_EN = range(0x80, 0x86)
 CMD_C3_PING, CMD_C3_OTA_BEGIN, CMD_C3_OTA_DATA, CMD_C3_OTA_END, CMD_C3_REBOOT, CMD_C3_WIFI = range(0xC0, 0xC6)
@@ -131,6 +131,9 @@ def describe(t, p):
     if t == MSG_BARO:
         ts, pa, tc = struct.unpack("<Qff", p)
         return f"BARO t={ts} p={pa:.1f}Pa T={tc:.2f}C"
+    if t == MSG_MAG:
+        ts, x, y, z, ovl = struct.unpack("<QfffB", p)
+        return f"MAG t={ts} [{x:+.1f} {y:+.1f} {z:+.1f}] uT |B|={(x*x+y*y+z*z) ** 0.5:.1f}" + (" OVERFLOW" if ovl else "")
     if t == MSG_PPS:
         ts, count = struct.unpack("<QI", p)
         return f"PPS t={ts} #{count}"

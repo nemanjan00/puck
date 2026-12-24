@@ -53,6 +53,20 @@ describe("messages", () => {
 		expect(ubx.pvt.heading).toBeCloseTo(90.12345);
 	});
 
+	test("decodes MAG", () => {
+		const frame = frameOf(protocol.types.MAG, (dv) => {
+			dv.setBigUint64(0, 7n, true);
+			dv.setFloat32(8, 30, true);
+			dv.setFloat32(12, 0, true);
+			dv.setFloat32(16, -40, true);
+			dv.setUint8(20, 1);
+		}, 21);
+		const mag = messages.decode(frame);
+		expect(mag.kind).toBe("mag");
+		expect(mag.strength).toBeCloseTo(50);
+		expect(mag.overflow).toBe(true);
+	});
+
 	test("decodes a WiFi scan", () => {
 		const ssid = new TextEncoder().encode("home");
 		const payload = new Uint8Array([1, 0xC4, 6, 3, ssid.length, ...ssid]);

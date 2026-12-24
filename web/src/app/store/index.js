@@ -15,6 +15,7 @@ const store = state({
 	imu: null,
 	imuTime: 0,
 	baro: null,
+	mag: null,
 	pvt: null,
 	pvtTime: 0,
 	gnssVersion: "",

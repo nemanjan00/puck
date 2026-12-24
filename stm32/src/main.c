@@ -28,6 +28,7 @@
 #include "clock.h"
 #include "gps.h"
 #include "imu.h"
+#include "mag.h"
 #include "uart.h"
 #include "usb.h"
 
@@ -492,7 +493,7 @@ static void send_status(void)
 	puck_status_t s = {0};
 	s.t_us = time_us();
 	s.flags = (imu_ok() ? PUCK_ST_IMU_OK : 0) | (gps_ok() ? PUCK_ST_GPS_OK : 0) |
-		(gps_configured() ? PUCK_ST_GPS_CFG : 0) | (baro_ok() ? PUCK_ST_BARO_OK : 0) |
+		(gps_configured() ? PUCK_ST_GPS_CFG : 0) | (baro_ok() ? PUCK_ST_BARO_OK : 0) | (mag_ok() ? PUCK_ST_MAG_OK : 0) |
 		(usb_dtr() ? PUCK_ST_USB : 0);
 	s.gps_baud = gps_baud();
 	s.imu_samples = imu_samples();
@@ -554,6 +555,7 @@ int main(void)
 	imu_init();
 	imu_set_rate(200);
 	baro_init();
+	mag_init();
 	gps_init(on_ubx);
 
 	uint32_t last_status = time_us32();
@@ -589,6 +591,10 @@ int main(void)
 		puck_baro_t b;
 		if (baro_poll(&b))
 			emit(PUCK_MSG_BARO, &b, sizeof(b));
+
+		puck_mag_t m;
+		if (mag_poll(&m))
+			emit(PUCK_MSG_MAG, &m, sizeof(m));
 
 		checkpoint(7);
 		if (time_us32() - last_status >= 1000000) {

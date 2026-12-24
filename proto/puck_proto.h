@@ -38,6 +38,7 @@
 #define PUCK_MSG_LOG 0x06
 #define PUCK_MSG_ACK 0x07
 #define PUCK_MSG_BARO 0x08
+#define PUCK_MSG_MAG 0x09
 
 /* ---- C3 -> host ---- */
 #define PUCK_MSG_C3_STATUS 0x40
@@ -103,6 +104,7 @@ typedef struct {
 #define PUCK_ST_BRIDGE (1u << 3)
 #define PUCK_ST_USB (1u << 4)
 #define PUCK_ST_BARO_OK (1u << 5)
+#define PUCK_ST_MAG_OK (1u << 6)
 
 /* DPS310, t_us is when the result was read (16 Hz, 16x oversampled) */
 typedef struct {
@@ -110,6 +112,13 @@ typedef struct {
 	float pressure_pa;
 	float temp_c;
 } puck_baro_t;
+
+/* QMC5883L on the GPS module, 50 Hz, in the chip's own axes, uncalibrated */
+typedef struct {
+	uint64_t t_us;
+	float field_ut[3];
+	uint8_t overflow; /* reading clipped at +-8 G */
+} puck_mag_t;
 
 typedef struct {
 	uint64_t t_us;

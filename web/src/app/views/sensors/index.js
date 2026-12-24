@@ -11,12 +11,25 @@ const altitude = (pressure) => {
 };
 
 const sensors = () => {
-	return widgets.panel("Barometer & timing",
+	return widgets.panel("Barometer, compass & timing",
 		el("div", { class: "chart small" },
 			el("div", { class: "plot" }, spark(() => store.plots.pressure, { responsive: true, strokeWidth: 1.5 }))),
 		widgets.field("Pressure", () => fixed(store.baro && store.baro.pressure / 100, 2, "hPa")),
 		widgets.field("Temperature", () => fixed(store.baro && store.baro.temp, 2, "°C")),
 		widgets.field("Pressure altitude", () => fixed(store.baro && altitude(store.baro.pressure), 1, "m")),
+		el("h3", {}, "Compass (raw, chip axes, uncalibrated)"),
+		widgets.field("Field", () => {
+			if(!store.mag) {
+				return "not connected";
+			}
+			return store.mag.field.map((v) => fixed(v, 1)).join(" / ") + " µT";
+		}),
+		widgets.field("Strength", () => {
+			if(!store.mag) {
+				return "—";
+			}
+			return fixed(store.mag.strength, 1, "µT") + (store.mag.overflow ? " (clipped)" : "");
+		}, () => (store.mag && store.mag.overflow ? "warn" : "")),
 		el("h3", {}, "Clock sync"),
 		widgets.field("Device booted at (laptop clock)", () => {
 			if(store.timesync.offsetMs === null) {

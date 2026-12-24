@@ -75,6 +75,7 @@ keeps its own timestamp.
 | 0x05 | TIMESYNC | on request | Host timestamp echoed with device time |
 | 0x07 | ACK | on command | Command and result |
 | 0x08 | BARO | 16 Hz | Pressure Pa, temperature °C |
+| 0x09 | MAG | 50 Hz | GPS module's QMC5883L compass: field µT in the chip's axes, uncalibrated, clip flag (only when connected) |
 | 0x40 | C3_STATUS | 1 Hz | WiFi mode, IP, RSSI, link and UDP counters |
 | 0x41 | C3_ACK | on command | Command and result |
 | 0x43 | C3_SCAN | on request | Visible networks: RSSI, channel, security, SSID |
@@ -135,12 +136,15 @@ manual for this board.
 | C3 enable | PB11 (high = on) | internal |
 | IMU | SPI1, CS PA4, INT PC4 | internal |
 | Barometer | I2C1 PB8/PB9, 0x76 | internal |
+| Compass (GPS module) | I2C1, QMC5883L 0x0D | DA / CL |
 | Battery sense | PC0, 1:11 divider | VBAT |
 | Status LED | PC13 | blue LED |
 
 The Matek M10Q-5883 goes on the `4V5 G T6 R6` pads on the bottom-left edge:
-module `5V` to `4V5`, `G` to `G`, `TX` to `R6`, `RX` to `T6`. Leave its compass
-(`DA CL`) unconnected. The module ships at 9600 baud with NMEA; the firmware
+module `5V` to `4V5`, `G` to `G`, `TX` to `R6`, `RX` to `T6`, and its compass
+`SDA` to `DA`, `SCL` to `CL` (I2C1, shared with the barometer). The compass
+data is streamed raw for logging; it sits near the mounting magnets and the
+battery, so heading comes from GNSS course plus gyro, not from it. The module ships at 9600 baud with NMEA; the firmware
 finds it and reconfigures it at every boot (230400 baud, UBX only, 10 Hz,
 GPS + Galileo, automotive dynamic model).
 

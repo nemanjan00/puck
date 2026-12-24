@@ -96,6 +96,9 @@ const createLink = () => {
 			store.baro = message;
 			series.addPressure(message.pressure);
 		},
+		mag: (message) => {
+			store.mag = message;
+		},
 		ubx: (message) => {
 			if(message.pvt) {
 				store.pvt = message.pvt;
