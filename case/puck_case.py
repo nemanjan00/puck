@@ -77,11 +77,19 @@ CHG = (26.0, 17.2, 1.0)  # MEASURE: board L (x), W (y), PCB thickness
 CHG_PARTS = 4.0  # MEASURE: height above the PCB, incl. the USB-C receptacle
 CHG_USB_Z = 1.6  # MEASURE: receptacle centre above the PCB
 
-# 600 mA fixed 5 V step-up (Mikroprinc: 34 x 16.2 mm)
-STEPUP = (16.2, 34.0, 6.0)  # x, y, height incl. parts (MEASURE height)
+# Battery: one 18650 with welded tabs, lying diagonally on the floor
+CELL_D = 18.6  # with heatshrink (MEASURE)
+CELL_L = 67.0  # with tabs and heatshrink (MEASURE)
+CELL_END = 3.0  # each end, for the tab-to-wire bends
+CELL_ANGLE = 45.0  # axis direction in plan
+CELL_OFFSET = 1.5  # axis shifted this far toward +y-x, away from the DC-DC
+BAY_GAP = 0.8  # between things lying in the bay
 
-# Battery: not chosen yet; a 1S pouch by default
-BATTERY = (35.0, 60.0, 10.0)  # x, y, z (MEASURE)
+# 5 V DC-DC step-up (Mikroprinc 600 mA module: 34 x 16.2 mm), beside the cell
+STEPUP = (34.0, 16.2, 6.0)  # along the cell, across, height incl. parts (MEASURE height)
+
+# XT30 pair between the cell and the BMS, in the other triangle beside the cell
+XT30 = (16.0, 10.0, 5.2)  # mated pair: along the cell, across, height (MEASURE)
 
 # Magnets: block magnets (owner, measured), glued into pockets open from below,
 # the 17 x 7 face against the roof (strongest hold), long side tangential
@@ -90,7 +98,9 @@ MAGNET_R = 27.0  # pocket centres from the axis
 MAGNET_ANGLES = (45, 135, 225, 315)
 MAGNET_CLEAR = 0.3  # added to length and width
 
-# Openings
+# Openings: the BMS's USB-C (charging) is the only port through the wall; the
+# FC's USB stays inside behind the lid (set FC_PORT to open it too)
+FC_PORT = False
 USB_PLUG = (13.0, 7.2)  # cable overmold + clearance, fits a silicone USB-C dust plug
 USB_PLUG_R = 3.0
 SWITCH_CUT = (9.0, 4.2)  # MEASURE: the switches bought (y x z)
@@ -144,7 +154,7 @@ class Stack:
     """All heights and component positions, derived from the parameters."""
 
     floor = MAGNET[2] + FLOOR_OVER_MAGNET
-    bay_h = max(BATTERY[2], STEPUP[2]) + 1.0
+    bay_h = max(CELL_D, STEPUP[2], XT30[2]) + 1.0
     z_tray = floor + bay_h  # tray underside, ledge tops
     z_tray_top = z_tray + TRAY_T
     z_fc_bottom = z_tray_top + STANDOFF
@@ -220,9 +230,10 @@ class PuckCase(Project):
                 align=(Align.CENTER, Align.CENTER, Align.MIN),
             )
 
-        # Ports: FC USB-C at +x, charger USB-C at -x
-        part -= self._port(+1, FC_USB_Y, S.z_fc_top_face + FC_USB_Z)
+        # Ports: BMS USB-C at -x; FC USB-C at +x only if FC_PORT
         part -= self._port(-1, 0.0, S.z_tray_top + CHG[2] + CHG_USB_Z)
+        if FC_PORT:
+            part -= self._port(+1, FC_USB_Y, S.z_fc_top_face + FC_USB_Z)
 
         # Switch and baro vent at -x, in the bay
         z_mid = S.floor + S.bay_h / 2
@@ -349,16 +360,28 @@ class PuckCase(Project):
     @cached_property
     def components(self) -> dict[str, Part]:
         cx0, cx1 = self._chg_x
-        su_x1 = F0 - 0.5
         return {
-            "battery": box(-BATTERY[0] / 2 - 2.5, BATTERY[0] / 2 - 2.5, -BATTERY[1] / 2, BATTERY[1] / 2,
-                           S.floor, S.floor + BATTERY[2]),
-            "step-up": box(su_x1 - STEPUP[0], su_x1, -STEPUP[1] / 2, STEPUP[1] / 2, S.floor, S.floor + STEPUP[2]),
+            "cell": self._beside_cell(0, Rot(0, 90, 0) * Cylinder(CELL_D / 2, CELL_L + 2 * CELL_END)
+                                      , S.floor + CELL_D / 2),
+            "step-up": self._beside_cell(
+                -(CELL_D / 2 + BAY_GAP + STEPUP[1] / 2),
+                Box(STEPUP[0], STEPUP[1], STEPUP[2], align=(Align.CENTER, Align.CENTER, Align.MIN)), S.floor),
+            "XT30": self._beside_cell(
+                CELL_D / 2 + BAY_GAP + XT30[1] / 2,
+                Box(XT30[0], XT30[1], XT30[2], align=(Align.CENTER, Align.CENTER, Align.MIN)), S.floor),
             "FC": box(S.fc_x0, S.fc_x1, -FC_Y / 2, FC_Y / 2, S.z_fc_bottom - FC_PARTS_BELOW + 0.01, S.z_fc_top)
             - self._fc_standoff_space(),
             "charger": box(cx0, cx1, -CHG[1] / 2, CHG[1] / 2, S.z_tray_top, S.z_tray_top + CHG[2] + CHG_PARTS),
             "GPS": box(-GPS[0] / 2, GPS[0] / 2, -GPS[1] / 2, GPS[1] / 2, S.z_gps_bottom, S.z_lid_inner),
         }
+
+    def _beside_cell(self, across: float, shape: Part, z: float) -> Part:
+        """Place shape (built along x) parallel to the cell, `across` mm from
+        the cell's axis toward +y-x (negative: toward the DC-DC side)."""
+        a = math.radians(CELL_ANGLE)
+        normal = (-math.sin(a), math.cos(a))  # +y-x for 45°
+        offset = CELL_OFFSET + across
+        return Pos(normal[0] * offset, normal[1] * offset, z) * Rot(0, 0, CELL_ANGLE) * shape
 
     def _fc_standoff_space(self) -> Part:
         """The FC's underside parts sit between its standoffs, not on them."""

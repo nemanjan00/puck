@@ -3,15 +3,15 @@
 ![assembled](render.svg) ![section](render_section.svg) ![open](render_open.svg)
 
 Round roof puck for the SpeedyBee F405 Mini, the Matek M10Q-5883 GNSS and one
-Li-ion cell, held to the car roof by magnets. About 73 x 85 mm and 40.5 mm
-tall with the default (unmeasured) components.
+Li-ion cell, held to the car roof by magnets. About 73 x 85 mm and 51 mm
+tall (set by the 18650's diameter).
 
 Three prints:
 
 | Part | What it holds | Print |
 | --- | --- | --- |
-| `puck_case` (base) | battery and step-up in the bay, magnets underneath, ports, switch, vent, O-ring groove, 4 M3 inserts | upright, floor on the bed |
-| `puck_case_tray` | FC on four M2 standoffs (USB-C at the +x flat), TP4056 charger between rails (USB-C at the -x flat) | flat, standoffs up |
+| `puck_case` (base) | 18650 lying diagonally on the floor, DC-DC and XT30 in the triangles beside it, magnets underneath, BMS USB-C opening, switch, vent, O-ring groove, 4 M3 inserts | upright, floor on the bed |
+| `puck_case_tray` | FC on four M2 standoffs, BMS (TP4056 + DW01, HW-373) between rails with its USB-C at the -x flat | flat, standoffs up |
 | `puck_case_lid` | GPS in a cradle right under a 1.6 mm flat top skin | upside down, top on the bed |
 
 - The FC and charger go in on the tray, from the top, past the rim and the
@@ -19,8 +19,9 @@ Three prints:
 - The seal is a 2 mm O-ring cord (NBR, cut to length and glued into a ring)
   in the rim's groove; the same groove takes a printed TPU gasket later.
   The screws are outside the seal ring.
-- USB-C openings are sized for the cable's overmold and take a standard
-  silicone USB-C dust plug while driving.
+- The BMS's USB-C is the only port through the wall (charging); it is sized
+  for the cable's overmold and takes a silicone USB-C dust plug while
+  driving. The FC's USB stays inside, behind the lid (`FC_PORT` opens it).
 - The baro vent is a hole for a membrane vent plug (ePTFE), low on the -x
   flat; it keeps rain out and lets the barometer see outside pressure.
 - Nothing metal above the GPS: keep the top flat and unpainted.
@@ -56,8 +57,11 @@ All at the top of `puck_case.py`. The ones that matter most:
 | --- | --- | --- |
 | `R0`, `F0` | 40, 34 | inner wall radius and flats (x = ±F0) |
 | `WALL` | 2.4 | wall thickness |
-| `BATTERY` | 35 x 60 x 10 | cell keep-out (x, y, z), in the bay |
-| `STEPUP` | 16.2 x 34 x 6 | step-up keep-out, in the bay beside the cell |
+| `CELL_D`, `CELL_L`, `CELL_END` | 18.6, 67, 3 | 18650 with welded tabs, plus room for the wire bends at each end |
+| `CELL_ANGLE`, `CELL_OFFSET` | 45°, 1.5 | the cell's direction and sideways shift in the bay |
+| `STEPUP` | 34 x 16.2 x 6 | DC-DC keep-out, parallel to the cell |
+| `XT30` | 16 x 10 x 5.2 | mated XT30 keep-out, on the other side of the cell |
+| `FC_PORT` | off | open the FC's USB-C through the +x flat too |
 | `CHG`, `CHG_PARTS` | 26 x 17.2 x 1.0, 4.0 | charger board and parts height |
 | `FC_PARTS_BELOW/ABOVE` | 2.0 / 4.2 | FC parts under and over the board |
 | `FC_USB_Y`, `FC_USB_Z` | 0, 1.6 | FC USB-C position on its edge |
@@ -86,9 +90,9 @@ bridges. Not PLA for use: a roof in summer softens it.
 
 - [x] Model: base, tray, lid; fit checks pass with the default components
 - [x] Magnets measured: 17 x 7 x 5 blocks
-- [ ] MEASURE: battery, step-up height, HW-373 board, switch, vent
+- [x] Battery: one 18650 with welded tabs to an XT30, diagonal on the floor
+- [ ] MEASURE: cell length with tabs, XT30 pair, step-up height, HW-373 board, switch, vent
       thread, FC underside/topside part heights, FC USB-C position
-- [ ] Decide: one USB-C (FC port, if VBUS is diode-isolated from the 5 V rail)
-      or two (separate charge port, current default)
+- [ ] Cradle or strap so the cell can't shift (not modelled yet)
 - [ ] Print and fit-check; tune `cadlib` tolerances for the inserts
 - [ ] TPU gasket and tethered USB plug once TPU printing works
