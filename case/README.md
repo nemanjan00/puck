@@ -64,7 +64,7 @@ All at the top of `puck_case.py`. The ones that matter most:
 | `XT30` | 16 x 10 x 5.2 | mated XT30 keep-out, on the other side of the cell |
 | `FC_PORT` | off | open the FC's USB-C through the +x flat too |
 | `CHG`, `CHG_PARTS` | 26 x 17.2 x 1.0, 4.0 | charger board and parts height |
-| `FC_PARTS_BELOW/ABOVE`, `STANDOFF` | 2.0 / 5.0, 3.0 | room left under and over the FC |
+| `FC_HEIGHT`, `FC_BELOW`, `STANDOFF` | 8.5 (measured, grommets on), 2.0, 1.5 | FC block resting on the standoffs, PCB 2 mm up |
 | `FC_USB_Y`, `FC_USB_Z` | 0, 1.6 | FC USB-C position on its edge |
 | `MAGNET` | 17 x 7 x 5 (measured) | block magnets (4) in pockets open from inside over a 0.8 mm skin, held by crush ribs |
 | `SWITCH_*` | body 10.5 x 5.8, ears 20, window 6.26, knob 3 x 5 (measured) | slide switch on the inside of the -x flat, M2 into the wall pad |
@@ -76,7 +76,7 @@ All at the top of `puck_case.py`. The ones that matter most:
 ## Hardware
 
 - 4x M3 x 12 socket head (ISO 4762) + 4x M3 x 6 x 5 heat-set insert (AliExpress)
-- 4x M2 x 6 into the FC standoffs, 2x M2 x 6 tray to ledges, 2x M2 x 4 switch
+- 4x M2 x 12 through the FC's grommets into its standoffs, 2x M2 x 6 tray to ledges, 2x M2 x 4 switch
   ears (self-tapping in 1.6 mm pilots)
 - 2 mm O-ring cord (about 260 mm for the groove), or a TPU gasket
 - 4 block magnets 17 x 7 x 5, pressed into their pockets from inside before the battery (no glue needed: the 0.8 mm skin under them carries the load), membrane vent plug, switch, silicone USB-C dust plug(s)

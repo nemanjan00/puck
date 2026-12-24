@@ -66,8 +66,8 @@ SCREW_HEAD_H = 3.0  # ISO 4762 M3
 # SpeedyBee F405 Mini (manual: 30 x 32 board, 7.8 mm with parts, M2 on 20 x 20)
 FC_X, FC_Y = 30.0, 32.0  # x across (USB-C edge is a 32 mm edge), y along it
 FC_BOARD_T = 1.6
-FC_PARTS_BELOW = 2.0  # room left under the board (owner: "leave some room"; manual: 7.8 total)
-FC_PARTS_ABOVE = 5.0  # room left over the board
+FC_HEIGHT = 8.5  # owner, measured: total with the yellow grommets fitted; rests on the standoffs
+FC_BELOW = 2.0  # grommet lip / parts under the PCB, inside FC_HEIGHT
 FC_HOLE_PITCH = 20.0
 FC_EDGE_GAP = 0.5  # USB-C edge to the rim's inner edge
 FC_USB_Y = 0.0  # MEASURE: receptacle centre along the edge, from the board centre
@@ -142,7 +142,7 @@ VENT_Y = -16.0
 FIT_TEST_H = 18.0
 
 TRAY_T = 2.0
-STANDOFF = 3.0  # FC standoffs on the tray (must clear FC_PARTS_BELOW)
+STANDOFF = 1.5  # seats for the M2 screws; the grommets lift the board off them
 LEDGE_DEPTH = 6.0
 LEDGE_ANGLES = (90, 180, 270)  # none at +x: it would hang over the step-up
 TRAY_SCREW_ANGLES = (90, 270)  # M2 into pilots in these ledges
@@ -189,9 +189,10 @@ class Stack:
     bay_h = max(CELL_D, STEPUP[2], XT30[2]) + 1.0
     z_tray = floor + bay_h  # tray underside, ledge tops
     z_tray_top = z_tray + TRAY_T
-    z_fc_bottom = z_tray_top + STANDOFF
+    z_fc_base = z_tray_top + STANDOFF  # grommets rest here
+    z_fc_bottom = z_fc_base + FC_BELOW  # PCB underside
     z_fc_top_face = z_fc_bottom + FC_BOARD_T
-    z_fc_top = z_fc_top_face + FC_PARTS_ABOVE
+    z_fc_top = z_fc_base + FC_HEIGHT
     z_gps_bottom = z_fc_top + GPS_OVER_FC
     z_lid_inner = z_gps_bottom + GPS[2]
     z_top = z_lid_inner + TOP_SKIN
@@ -436,8 +437,7 @@ class PuckCase(Project):
             "XT30": self._beside_cell(
                 CELL_D / 2 + BAY_GAP + XT30[1] / 2,
                 Box(XT30[0], XT30[1], XT30[2], align=(Align.CENTER, Align.CENTER, Align.MIN)), S.floor),
-            "FC": box(S.fc_x0, S.fc_x1, -FC_Y / 2, FC_Y / 2, S.z_fc_bottom - FC_PARTS_BELOW + 0.01, S.z_fc_top)
-            - self._fc_standoff_space()
+            "FC": box(S.fc_x0, S.fc_x1, -FC_Y / 2, FC_Y / 2, S.z_fc_base + 0.01, S.z_fc_top)
             + box(S.fc_x1 - 7.0, S.fc_x1 + FC_USB_OVERHANG, FC_USB_Y - FC_USB[0] / 2, FC_USB_Y + FC_USB[0] / 2,
                   S.z_fc_top_face, S.z_fc_top_face + FC_USB[1]),
             "charger": box(cx0, cx1, -CHG[1] / 2, CHG[1] / 2, S.z_tray_top, S.z_tray_top + CHG[2] + CHG_PARTS)
@@ -453,15 +453,6 @@ class PuckCase(Project):
         normal = (-math.sin(a), math.cos(a))  # +y-x for 45°
         offset = CELL_OFFSET + across
         return Pos(normal[0] * offset, normal[1] * offset, z) * Rot(0, 0, CELL_ANGLE) * shape
-
-    def _fc_standoff_space(self) -> Part:
-        """The FC's underside parts sit between its standoffs, not on them."""
-        part = None
-        for dx in (-FC_HOLE_PITCH / 2, FC_HOLE_PITCH / 2):
-            for dy in (-FC_HOLE_PITCH / 2, FC_HOLE_PITCH / 2):
-                c = Pos(S.fc_cx + dx, dy, S.z_tray_top) * Cylinder(3.0, STANDOFF, align=(Align.CENTER, Align.CENTER, Align.MIN))
-                part = c if part is None else part + c
-        return part
 
     # --- project ----------------------------------------------------------
 
@@ -480,8 +471,6 @@ class PuckCase(Project):
 
     def check(self) -> None:
         problems = []
-        if FC_PARTS_BELOW > STANDOFF - 0.3:
-            problems.append(f"FC underside parts ({FC_PARTS_BELOW}) need standoffs >= {FC_PARTS_BELOW + 0.3}")
         # The lid screw has to bite into the insert without bottoming out
         under_head = (S.z_top - S.z_split) - (SCREW_HEAD_H + 0.2)
         engagement = SCREW_LEN - under_head
