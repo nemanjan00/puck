@@ -31,11 +31,13 @@ ArduPilot are not used.
 
 | Part | State |
 | --- | --- |
-| STM32 firmware | Running on the board. IMU (1 kHz, no gaps), barometer, status, time sync, USB streaming, DFU reboot, watchdog and fault capture verified. Updates over WiFi through its bootloader (verified, fw 4). |
-| GNSS | Code written (baud detection, M10 configuration, UBX forwarding), not yet tested: the receiver is not soldered on yet. |
+| STM32 firmware | fw 5, running in the assembled puck. IMU (1 kHz, no gaps), barometer, compass, GNSS, status, time sync, USB, watchdog and fault capture verified. Updates over WiFi through its bootloader. |
+| GNSS | Working: M10 found and configured at every boot (230400 baud, 10 Hz NAV-PVT, NAV-SAT once a second); first 3D fix 2026-12-24 (indoors, weak signal; open-sky test pending). |
 | PPS | Code written, needs the PPS wire to R2. |
-| ESP32-C3 firmware | Flashed and running (2026-12-24): AP `puck-89bd`, link to the STM32 on GPIO5/GPIO3 verified both ways (0 errors). Updates over WiFi (OTA). |
-| Dashboard | Working against the live board through the laptop USB bridge. |
+| ESP32-C3 firmware | fw 5. WiFi client with AP fallback, UDP + WebSocket streams, dashboard, OTA with rollback (all verified). |
+| Dashboard | Served by the puck; also through the laptop USB bridge. |
+| Case | First print assembled and closed, everything works inside (WiFi through the lid about -60 to -75 dBm). Next print: base with a 3 mm taller battery bay. |
+| Soak test | First overnight run 2026-12-24 (`tools/soak.py`). |
 | CR-8 integration | Open: how its DF software takes vehicle position and heading is still to be found out. |
 
 ## Build
@@ -75,7 +77,9 @@ A5 5A | len u16 | type u8 | seq u8 | payload | crc16 (CCITT-FALSE over len..payl
 
 Little endian. Every transport carries whole frames back to back: UDP
 datagrams are batched every 10 ms (at most 1400 bytes), WebSocket messages
-every 20 ms, USB is a plain stream. Batching only delays delivery; each frame
+every 20 ms, USB is a plain stream. WebSocket clients get every 4th IMU
+frame (50 Hz, plenty for the dashboard; `WS_IMU_DIV`), UDP and USB get all of
+them. Batching only delays delivery; each frame
 keeps its own timestamp.
 
 ### Messages
@@ -83,7 +87,7 @@ keeps its own timestamp.
 | Type | Message | Rate | Content |
 | --- | --- | --- | --- |
 | 0x01 | IMU | 200 Hz (configurable) | Mean of 1 kHz samples: gyro rad/s, accel m/s², temperature, timestamp of last sample, window length |
-| 0x02 | UBX | 10 Hz NAV-PVT, plus anything else enabled | Raw u-blox message with the arrival time of its first byte |
+| 0x02 | UBX | 10 Hz NAV-PVT, 1 Hz NAV-SAT, plus anything else enabled | Raw u-blox message with the arrival time of its first byte |
 | 0x03 | PPS | 1 Hz | Timestamp of the PPS edge (needs the PPS wire) |
 | 0x04 | STATUS | 1 Hz | Health flags, counters, battery, reset cause, last fault, watchdog step |
 | 0x05 | TIMESYNC | on request | Host timestamp echoed with device time |
@@ -185,13 +189,17 @@ cell ─ B+/B− ─> TP4056 + DW01 (HW-373) ─ OUT+ ─> switch ─> 5 V step-
   A 600 mA fixed 5 V module works with 1000 µF / 10 V across its output next
   to the board; a 2 A MT3608 has more margin (set it to 5.0-5.1 V before
   connecting).
-- Do not connect the cell to VBAT; the battery reading then shows "USB".
+- Do not connect the cell to VBAT. The battery reading then shows about
+  5.3 V: the 5 V rail feeding back into VBAT through the board, not the cell.
+  A 2:1 divider from the cell to a spare ADC pad would give the real cell
+  voltage (not done yet).
 - Expected draw is roughly 180-210 mA at 5 V, about 1.1 W from the cell:
   about 6 h from 2000 mAh, 8-10 h from a 3000-3500 mAh 18650 (estimates,
   not measured yet).
 - To keep current peaks low, the STM32 runs at 84 MHz, the C3 limits its TX
-  power to 11 dBm (`WIFI_MAX_TX_POWER_QDBM` in `esp32c3/src/config.h`) and
-  batches UDP frames.
+  power (11 dBm as an access point, 17 dBm as a client of a router that may
+  be further away; `esp32c3/src/config.h`) and batches UDP frames. 17 dBm
+  caused no brownouts on the 600 mA step-up.
 
 ### Mounting
 
@@ -312,6 +320,14 @@ tools/puck.py --udp 192.168.4.1 monitor      # over WiFi
 tools/puck.py --usb /dev/ttyACM1 rate 400    # IMU output rate
 ```
 
+`monitor` prints every message, with NAV-PVT and NAV-SAT decoded.
+
+For long runs, `tools/soak.py <puck-ip> [--hours 12] [--csv soak.csv]` logs
+one CSV row a minute (STM32 and C3 health, free heap, RSSI, UDP loss, GNSS)
+and prints an `EVENT` line the moment something happens: a restart of either
+chip with its reset cause, a fault, rising error counters, a sensor flag
+change, or the puck going offline (on battery, that time is the runtime).
+
 ### Dashboard
 
 The C3 serves a dashboard at `http://<puck-ip>/`:
@@ -319,6 +335,9 @@ The C3 serves a dashboard at `http://<puck-ip>/`:
 - **Telemetry tiles:** speed, course (compass), attitude, GNSS satellites and
   fix, position accuracy, yaw rate, altitude (GNSS, or barometric without a
   fix), battery, link rate.
+- **Satellites:** sky plot (north up, horizon at the edge; filled = used in
+  the fix, colour = constellation), signal strength (C/N0) bars and
+  used/seen counts per constellation, from NAV-SAT.
 - **Panels:** IMU and pressure plots, GNSS details with a map link, clock
   sync and GPS time, STM32 and C3 health counters with IMU rate control, and
   WiFi setup.
@@ -356,6 +375,13 @@ output whatever it needs (NMEA, gpsd or its API).
   0x20 watchdog.
 - **Fast-blinking blue LED** means no GNSS data: check the receiver wiring
   and power; STATUS `gps_baud` shows the baud rate being probed.
+- **Weak GNSS (C/N0 under 30 dBHz):** first rule out our own electronics:
+  UBX-MON-RF (poll class 0x0A id 0x38 through `CMD_GPS_UBX`) reports the
+  receiver's jamming indicator `jamInd` (0-255). In the assembled puck it
+  reads 2-6 (clean), so weak signals indoors are just the building.
+- **WebSocket CRC errors on the dashboard** came from sends that timed out
+  part way on a weak link (fixed in C3 fw 5: such a client is closed and
+  reconnects). `ws_drops` in `/status` counts them.
 
 ## Layout
 
@@ -365,7 +391,9 @@ stm32/     STM32F405 firmware (libopencm3)
 esp32c3/   ESP32-C3 firmware (ESP-IDF); www/ holds the built dashboard
 web/       dashboard and laptop-side USB to WebSocket bridge (Node)
 case/      3D-printed case (build123d)
-tools/     host tools
+tools/     host tools (puck.py, soak.py)
+docs/      build photos
+logs/      soak test output, not in git
 manuals/   board manual, not in git
 ref/       local reference material (Betaflight, ArduPilot, qrp, backups), not in git
 ```
