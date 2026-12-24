@@ -105,7 +105,7 @@ bridges. Not PLA for use: a roof in summer softens it.
       thread, FC underside/topside part heights, FC USB-C position
 - [ ] Cradle or strap so the cell can't shift (not modelled yet)
 - [x] Printed `puck_case_fittest_rim` + `puck_case_lid` (PETG, 2026-12-24): inserts OK, lid closes; some stringing under the bosses (inside, cosmetic)
-- [ ] Still to check on the real base: M3 x 12 heads flush, O-ring cord seal, USB-C plug through the port
-- [ ] Then the full base and tray
+- [x] First full assembly (2026-12-24): everything fits and works closed (WiFi through the lid -58 dBm, all sensors up); the only change was 3 mm more room in the battery bay (`BAY_MARGIN`), base reprint only
+- [ ] Seal check (gasket/O-ring) and a drive on the roof
 - [x] TPU parts modelled: gasket, charging port plug, roof pad
 - [ ] Print the TPU parts and check: gasket squeeze, plug press fit, pad grip
