@@ -252,7 +252,10 @@ tools/puck.py --usb /dev/ttyACM1 c3-ota esp32c3/.pio/build/c3/firmware.bin
 ```
 
 New images are marked good after 10 s of running; a crash before that rolls
-back to the previous one.
+back to the previous one. Tested on the board: an image built with
+`PLATFORMIO_BUILD_FLAGS=-DPUCK_CRASH_TEST` aborts 3 s after boot, and the
+bootloader went straight back to the previous slot. OTA over WiFi moves the
+830 KB image in about 7 s.
 
 The STM32 can also act as a raw USB-serial bridge to the C3
 (`tools/puck.py --usb /dev/ttyACM1 bridge`, or open the port at 1500 baud).

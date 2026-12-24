@@ -168,6 +168,17 @@ static void status_task(void *arg)
 	}
 }
 
+#ifdef PUCK_CRASH_TEST
+/* Rollback test only (build with -DPUCK_CRASH_TEST): crash before the image
+ * is confirmed, so the bootloader must go back to the previous slot. */
+static void crash_task(void *arg)
+{
+	vTaskDelay(pdMS_TO_TICKS(3000));
+	ESP_LOGE(TAG, "PUCK_CRASH_TEST: crashing on purpose before confirmation");
+	abort();
+}
+#endif
+
 void app_main(void)
 {
 	esp_err_t err = nvs_flash_init();
@@ -182,4 +193,7 @@ void app_main(void)
 	ota_confirm_later();
 	xTaskCreate(status_task, "status", 3072, NULL, 5, NULL);
 	ESP_LOGI(TAG, "puck c3 fw %d up", FW_VERSION);
+#ifdef PUCK_CRASH_TEST
+	xTaskCreate(crash_task, "crash", 2048, NULL, 5, NULL);
+#endif
 }
