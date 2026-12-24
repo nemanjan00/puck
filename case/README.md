@@ -12,6 +12,7 @@ Three prints:
 | --- | --- | --- |
 | `puck_case` (base) | 18650 lying diagonally on the floor, DC-DC and XT30 in the triangles beside it, magnets underneath, BMS USB-C opening, switch, vent, O-ring groove, 4 M3 inserts | upright, floor on the bed |
 | `puck_case_tray` | FC on four M2 standoffs, BMS (TP4056 + DW01, HW-373) between rails with its USB-C at the -x flat | flat, standoffs up |
+| `puck_case_fittest_rim` | fit test: the base's top 18 mm (rim, groove, insert bosses, charging port) | print with the lid first: inserts, O-ring, skirt fit, screws |
 | `puck_case_lid` | GPS (20 x 20 x 12.4 incl. connector) between four corner posts right under a 1.6 mm flat top skin; the cable can leave any side | upside down, top on the bed |
 
 - The FC and charger go in on the tray, from the top, past the rim and the
@@ -96,5 +97,6 @@ bridges. Not PLA for use: a roof in summer softens it.
 - [ ] MEASURE: cell length with tabs, XT30 pair, switch depth with lugs, step-up height, HW-373 board, switch, vent
       thread, FC underside/topside part heights, FC USB-C position
 - [ ] Cradle or strap so the cell can't shift (not modelled yet)
-- [ ] Print and fit-check; tune `cadlib` tolerances for the inserts
+- [ ] Print `puck_case_fittest_rim` + `puck_case_lid`: inserts melt in straight, lid skirt slides in, O-ring cord sits in the groove, M3 x 12 pulls the lid down evenly
+- [ ] Then the full base and tray
 - [ ] TPU gasket and tethered USB plug once TPU printing works

@@ -135,6 +135,10 @@ VENT_D = 6.2  # vent thread clearance (M6), if VENT
 VENT_Y = -16.0
 
 # --- Stack (heights) ----------------------------------------------------------
+# Fit test: the base's top band (rim, groove, insert bosses, port), printed with
+# the real lid before committing to the whole base
+FIT_TEST_H = 18.0
+
 TRAY_T = 2.0
 STANDOFF = 3.0  # FC standoffs on the tray (must clear FC_PARTS_BELOW)
 LEDGE_DEPTH = 6.0
@@ -461,7 +465,14 @@ class PuckCase(Project):
         lid_print = Rot(180, 0, 0) * self.lid
         lid_print = Pos(0, 0, -lid_print.bounding_box().min.Z) * lid_print
         tray_print = Pos(0, 0, -S.z_tray) * self.tray
-        return [("lid", lid_print, 1), ("tray", tray_print, 1)]
+        return [("lid", lid_print, 1), ("tray", tray_print, 1), ("fittest_rim", self.fit_test_rim, 1)]
+
+    @cached_property
+    def fit_test_rim(self) -> Part:
+        """The base above S.z_split - FIT_TEST_H, standing on the cut."""
+        z0 = S.z_split - FIT_TEST_H
+        keep = Pos(0, 0, z0) * Box(300, 300, FIT_TEST_H + 1, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        return Pos(0, 0, -z0) * (self.base & keep)
 
     def check(self) -> None:
         problems = []
