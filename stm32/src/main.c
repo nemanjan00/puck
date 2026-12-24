@@ -40,6 +40,8 @@ static uint8_t seq;
 static uint32_t tx_drops;
 static uint8_t reset_cause;
 static int bridge;
+/* Set from USB callbacks, acted on in the main loop: never re-enter usbd_poll */
+static volatile int reboot_pending;
 static volatile uint32_t pps_count;
 static volatile uint64_t pps_t;
 static uint32_t pps_sent;
@@ -187,7 +189,7 @@ static void bridge_enter(uint32_t baud)
 void usb_on_line_coding(uint32_t baud)
 {
 	if (baud == BRIDGE_EXIT_BAUD) {
-		reboot(0);
+		reboot_pending = 1;
 	} else if (baud == BRIDGE_ENTER_BAUD) {
 		if (!bridge)
 			bridge_enter(115200);
@@ -450,6 +452,8 @@ int main(void)
 		iwdg_reset();
 		checkpoint(1);
 		usb_poll();
+		if (reboot_pending)
+			reboot(0);
 		checkpoint(2);
 		poll_usb_rx();
 		checkpoint(3);

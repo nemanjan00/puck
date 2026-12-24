@@ -229,6 +229,42 @@ void net_init(void)
 	xTaskCreate(udp_task, "udp", 4096, NULL, 10, NULL);
 }
 
+size_t net_scan(uint8_t *out, size_t max)
+{
+	enum { MAX_RESULTS = 20 };
+	wifi_mode_t mode;
+	esp_wifi_get_mode(&mode);
+	if (mode == WIFI_MODE_AP)
+		esp_wifi_set_mode(WIFI_MODE_APSTA);
+
+	uint16_t found = 0;
+	static wifi_ap_record_t records[MAX_RESULTS];
+	if (esp_wifi_scan_start(NULL, true) == ESP_OK) {
+		found = MAX_RESULTS;
+		esp_wifi_scan_get_ap_records(&found, records);
+	}
+	if (mode == WIFI_MODE_AP)
+		esp_wifi_set_mode(WIFI_MODE_AP);
+
+	/* Records come strongest first; keep as many as fit */
+	size_t n = 1;
+	uint8_t count = 0;
+	for (uint16_t i = 0; i < found; i++) {
+		size_t ssid_len = strnlen((const char *)records[i].ssid, sizeof(records[i].ssid));
+		if (n + 4 + ssid_len > max)
+			break;
+		out[n++] = (uint8_t)records[i].rssi;
+		out[n++] = records[i].primary;
+		out[n++] = (uint8_t)records[i].authmode;
+		out[n++] = (uint8_t)ssid_len;
+		memcpy(out + n, records[i].ssid, ssid_len);
+		n += ssid_len;
+		count++;
+	}
+	out[0] = count;
+	return n;
+}
+
 uint8_t net_wifi_mode(void)
 {
 	return wifi_mode;

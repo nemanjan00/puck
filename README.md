@@ -2,9 +2,9 @@
 
 A battery-powered, magnet-mounted roof puck that streams **GNSS, IMU and
 barometer** data from a car to a laptop over WiFi with accurate timestamps.
-It provides vehicle position and heading for a KrakenSDR-style radio
-direction-finding setup, where every degree of heading error is a degree of
-bearing error.
+It provides vehicle position and heading for mobile radio direction finding
+with a Dragon Labs CR-8 coherent receiver, where every degree of heading
+error is a degree of bearing error.
 
 It is built from off-the-shelf drone parts:
 
@@ -183,7 +183,24 @@ tools/puck.py --udp 192.168.4.1 monitor      # over WiFi
 tools/puck.py --usb /dev/ttyACM1 rate 400    # IMU output rate
 ```
 
-A browser dashboard is served by the C3 at `http://<puck-ip>/`.
+A browser dashboard is served by the C3 at `http://<puck-ip>/`: live
+telemetry tiles (speed, course, attitude, GNSS, altitude, battery, link),
+IMU and pressure plots, clock sync and GPS time, system counters, and WiFi
+setup (scan, join a network, or go back to the puck's own access point).
+
+### Dashboard development
+
+The dashboard lives in `web/` (qrp, bundled with esbuild into one HTML file).
+Without the C3, a laptop-side bridge serves it with the STM32's USB stream:
+
+```sh
+cd web
+yarn
+yarn build          # dist/index.html and esp32c3/www/index.html.gz
+yarn web            # http://localhost:8420, reads /dev/ttyACM1 (SERIAL_PORT, PORT)
+```
+
+Rebuild the C3 firmware after `yarn build` to embed the new page.
 
 ## Layout
 
@@ -191,7 +208,8 @@ A browser dashboard is served by the C3 at `http://<puck-ip>/`.
 proto/     wire protocol shared by all three sides
 stm32/     STM32F405 firmware (libopencm3)
 esp32c3/   ESP32-C3 firmware (ESP-IDF)
-tools/     host tools
+web/      dashboard and laptop-side USB to WebSocket bridge (Node)
+tools/    host tools
 ref/       local reference material (Betaflight, ArduPilot, backups), not in git
 ```
 

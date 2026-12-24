@@ -19,5 +19,11 @@ uint32_t net_udp_tx(void);
 uint32_t net_udp_drops(void);
 uint32_t net_udp_rx(void);
 
+/*
+ * Scans for networks (blocks ~2-3 s; in AP mode switches to AP+STA for it)
+ * and writes a PUCK_MSG_C3_SCAN payload into out. Returns its length.
+ */
+size_t net_scan(uint8_t *out, size_t max);
+
 /* Stores STA/AP choice in NVS; applied on the next boot */
 int net_save_wifi(uint8_t mode, const char *ssid, const char *pass);

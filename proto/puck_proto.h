@@ -43,6 +43,7 @@
 #define PUCK_MSG_C3_STATUS 0x40
 #define PUCK_MSG_C3_ACK 0x41
 #define PUCK_MSG_C3_LOG 0x42
+#define PUCK_MSG_C3_SCAN 0x43
 
 /* ---- host -> STM32 ---- */
 #define PUCK_CMD_TIMESYNC 0x80
@@ -60,6 +61,7 @@
 #define PUCK_CMD_C3_REBOOT 0xC4
 #define PUCK_CMD_C3_WIFI 0xC5
 #define PUCK_CMD_C3_DOWNLOAD 0xC6
+#define PUCK_CMD_C3_SCAN 0xC7
 
 #define PUCK_REBOOT_NORMAL 0
 #define PUCK_REBOOT_DFU 1
@@ -162,6 +164,11 @@ typedef struct {
 } puck_ota_data_hdr_t;
 
 /* WIFI: mode (1 AP, 2 STA), then NUL-terminated ssid and password. */
+
+/*
+ * C3_SCAN: count:u8, then per network
+ *   rssi:i8 channel:u8 auth:u8 (wifi_auth_mode_t) ssid_len:u8 ssid[ssid_len]
+ */
 
 #pragma pack(pop)
 

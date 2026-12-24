@@ -62,8 +62,8 @@ void link_write(const uint8_t *frame, size_t len)
 
 void link_send(uint8_t type, const void *payload, uint16_t len)
 {
-	static uint8_t buf[PUCK_HDR_LEN + 64 + PUCK_CRC_LEN];
-	if (len > 64)
+	static uint8_t buf[PUCK_MAX_FRAME];
+	if (len > PUCK_MAX_PAYLOAD)
 		return;
 	xSemaphoreTake(tx_lock, portMAX_DELAY);
 	size_t n = puck_encode(buf, type, seq++, payload, len);

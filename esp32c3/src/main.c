@@ -8,6 +8,7 @@
  *
  * Commands can also arrive from the STM32 link, relayed from its USB port.
  */
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -31,12 +32,28 @@ static void reply(int from_link, uint8_t type, const void *payload, uint16_t len
 {
 	if (from_link) {
 		link_send(type, payload, len);
-	} else {
-		uint8_t buf[PUCK_HDR_LEN + 64 + PUCK_CRC_LEN];
-		static uint8_t seq;
-		size_t n = puck_encode(buf, type, seq++, payload, len);
-		net_broadcast(buf, n);
+		return;
 	}
+	static uint8_t seq;
+	uint8_t *buf = malloc(PUCK_HDR_LEN + len + PUCK_CRC_LEN);
+	if (!buf)
+		return;
+	size_t n = puck_encode(buf, type, seq++, payload, len);
+	net_broadcast(buf, n);
+	free(buf);
+}
+
+/* Scanning blocks for seconds, so it gets its own task */
+static void scan_task(void *arg)
+{
+	int from_link = (int)(intptr_t)arg;
+	uint8_t *buf = malloc(PUCK_MAX_PAYLOAD);
+	if (buf) {
+		size_t n = net_scan(buf, PUCK_MAX_PAYLOAD);
+		reply(from_link, PUCK_MSG_C3_SCAN, buf, (uint16_t)n);
+		free(buf);
+	}
+	vTaskDelete(NULL);
 }
 
 static void ack(int from_link, uint8_t cmd, esp_err_t err)
@@ -112,6 +129,9 @@ void handle_c3_command(const uint8_t *frame, size_t total, int from_link)
 		xTaskCreate(restart_task, "restart", 2048, NULL, 5, NULL);
 		break;
 	}
+	case PUCK_CMD_C3_SCAN:
+		xTaskCreate(scan_task, "scan", 4096, (void *)(intptr_t)from_link, 5, NULL);
+		break;
 	case PUCK_CMD_C3_DOWNLOAD:
 		/* Reboot into the ROM serial bootloader (listens on UART0 / USB) */
 		ack(from_link, type, ESP_OK);
