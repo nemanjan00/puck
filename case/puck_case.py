@@ -49,14 +49,18 @@ GROOVE_DEPTH = 1.5  # 2 mm cord squeezed ~25%
 
 # --- Screws: M3 socket head from the lid into heat-set inserts ------------------
 SCREW_ANGLES = (45, 135, 225, 315)
-BOSS_R = 3.5
+BOSS_R = 4.0  # ~1.8 mm of plastic around a 5 mm insert
 BOSS_D = -1.4 - BOSS_R  # boss centre as an offset of the inner wall: overlaps the rim, 0.4 mm inside the groove
 SCREW_MODE = "insert"  # "insert": M3 heat-set inserts (lid opened often: FC USB is inside); "tap": M3 cut into PETG
-INSERT = "M3-0.5-5.7"  # MEASURE: the inserts in stock (cadlib INSERT_BRAND)
+INSERT_BRAND = "AE-SamZhihui"  # owner's AliExpress set, sold as "M3*6*5"
+INSERT = "M3-0.5-H6-D5"  # M3, 6 mm long, 5 mm outside
+INSERT_LEN = 6.0
+MIN_ENGAGEMENT = 4.0  # screw thread inside the insert
 TAP_PILOT = 2.5  # M3 self-tapping pilot in PETG
 TAP_DEPTH = 7.0
 BOSS_DEPTH = 8.0  # straight part of the base boss below the rim
-SCREW_LEN = 10
+SCREW_LEN = 12
+SCREW_HEAD_H = 3.0  # ISO 4762 M3
 
 # --- Components (MEASURE all of these) -----------------------------------------
 # SpeedyBee F405 Mini (manual: 30 x 32 board, 7.8 mm with parts, M2 on 20 x 20)
@@ -269,7 +273,7 @@ class PuckCase(Project):
             for a in SCREW_ANGLES:
                 with Locations(polar(S.boss_r(), a, S.z_split)):
                     if SCREW_MODE == "insert":
-                        InsertHole(insert(INSERT))
+                        InsertHole(insert(INSERT, INSERT_BRAND))
                     else:
                         Hole(TAP_PILOT / 2, TAP_DEPTH)
             for a in TRAY_SCREW_ANGLES:
@@ -463,6 +467,11 @@ class PuckCase(Project):
         problems = []
         if FC_PARTS_BELOW > STANDOFF - 0.3:
             problems.append(f"FC underside parts ({FC_PARTS_BELOW}) need standoffs >= {FC_PARTS_BELOW + 0.3}")
+        # The lid screw has to bite into the insert without bottoming out
+        under_head = (S.z_top - S.z_split) - (SCREW_HEAD_H + 0.2)
+        engagement = SCREW_LEN - under_head
+        if not MIN_ENGAGEMENT <= engagement <= INSERT_LEN + 0.5:
+            problems.append(f"M3 x {SCREW_LEN}: {engagement:.1f} mm into the insert (want {MIN_ENGAGEMENT}..{INSERT_LEN + 0.5})")
         squeeze = MAGNET_RIB - MAGNET_CLEAR / 2  # per side, nominal
         for hole_error in (-0.15, 0.0, 0.15):  # printed pocket too small / right / too big, per side
             s = squeeze - hole_error
@@ -496,6 +505,7 @@ class PuckCase(Project):
         if problems:
             raise CheckFailed("; ".join(problems))
         bb = self.base.bounding_box()
+        print(f"  M3 x {SCREW_LEN}: {engagement:.1f} mm into the insert")
         print(f"  puck: {bb.size.X:.1f} x {bb.size.Y:.1f} mm, {S.z_top:.1f} mm tall "
               f"(split at {S.z_split:.1f}, tray at {S.z_tray:.1f})")
 

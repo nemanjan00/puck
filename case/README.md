@@ -68,12 +68,13 @@ All at the top of `puck_case.py`. The ones that matter most:
 | `MAGNET` | 17 x 7 x 5 (measured) | block magnets (4) in pockets open from inside over a 0.8 mm skin, held by crush ribs |
 | `SWITCH_*` | body 10.5 x 5.8, ears 20, window 6.26, knob 3 x 5 (measured) | slide switch on the inside of the -x flat, M2 into the wall pad |
 | `VENT` | off | membrane vent hole (`VENT_D` 6.2 for M6) |
-| `SCREW_MODE` | insert | `insert`: M3 heat-set inserts (`INSERT`); `tap`: M3 cut into a 2.5 mm pilot |
+| `SCREW_MODE` | insert | `insert`: M3 heat-set inserts; `tap`: M3 cut into a 2.5 mm pilot |
+| `INSERT` | M3-0.5-H6-D5 (AE-SamZhihui) | the owner's AliExpress "M3*6*5" inserts: 6 long, 5 OD |
 | `GROOVE_*` | 2.2 wide, 1.5 deep | O-ring groove |
 
 ## Hardware
 
-- 4x M3 x 10 socket head (ISO 4762) + 4x M3 heat-set insert
+- 4x M3 x 12 socket head (ISO 4762) + 4x M3 x 6 x 5 heat-set insert (AliExpress)
 - 4x M2 x 6 into the FC standoffs, 2x M2 x 6 tray to ledges, 2x M2 x 4 switch
   ears (self-tapping in 1.6 mm pilots)
 - 2 mm O-ring cord (about 260 mm for the groove), or a TPU gasket
