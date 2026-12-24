@@ -95,6 +95,7 @@ CELL_END = 3.0  # each end, for the tab-to-wire bends
 CELL_ANGLE = 45.0  # axis direction in plan
 CELL_OFFSET = 1.5  # axis shifted this far toward +y-x, away from the DC-DC
 BAY_GAP = 0.8  # between things lying in the bay
+BAY_MARGIN = 4.0  # free height over the tallest thing in the bay (wires, XT30 leads, tape)
 
 # 5 V DC-DC step-up (owner: 25 x 18 mm, 1.5 mm PCB), beside the cell
 STEPUP_PCB = 1.5
@@ -204,7 +205,7 @@ class Stack:
     """All heights and component positions, derived from the parameters."""
 
     floor = MAGNET_SKIN + MAGNET[2]
-    bay_h = max(CELL_D, STEPUP[2], XT30[2]) + 1.0
+    bay_h = max(CELL_D, STEPUP[2], XT30[2]) + BAY_MARGIN
     z_tray = floor + bay_h  # tray underside, ledge tops
     z_tray_top = z_tray + TRAY_T
     z_fc_base = z_tray_top + STANDOFF  # grommets rest here

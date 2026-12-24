@@ -66,6 +66,7 @@ All at the top of `puck_case.py`. The ones that matter most:
 | `WALL` | 2.4 | wall thickness |
 | `CELL_D`, `CELL_L`, `CELL_END` | 18.6, 67, 3 | 18650 with welded tabs, plus room for the wire bends at each end |
 | `CELL_ANGLE`, `CELL_OFFSET` | 45°, 1.5 | the cell's direction and sideways shift in the bay |
+| `BAY_MARGIN` | 4.0 | free height in the battery bay over the cell (wires, leads) |
 | `STEPUP` | 25 x 18 (1.5 mm PCB + 4 parts) | DC-DC keep-out, parallel to the cell |
 | `XT30` | 16 x 10 x 5.2 | mated XT30 keep-out, on the other side of the cell |
 | `FC_PORT` | off | open the FC's USB-C through the +x flat too |
