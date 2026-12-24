@@ -32,7 +32,7 @@ ArduPilot are not used.
 | STM32 firmware | Running on the board. IMU (1 kHz, no gaps), barometer, status, time sync, USB streaming, DFU reboot, watchdog and fault capture verified. |
 | GNSS | Code written (baud detection, M10 configuration, UBX forwarding), not yet tested: the receiver is not soldered on yet. |
 | PPS | Code written, needs the PPS wire to R2. |
-| ESP32-C3 firmware | Builds, not yet flashed: needs one wired flash through the C3's own UART0 pads (see below). |
+| ESP32-C3 firmware | Flashed and running (2026-12-24): AP `puck-89bd`, link to the STM32 on GPIO5/GPIO3 verified both ways (0 errors). Updates over WiFi (OTA). |
 | Dashboard | Working against the live board through the laptop USB bridge. |
 | CR-8 integration | Open: how its DF software takes vehicle position and heading is still to be found out. |
 
@@ -214,26 +214,41 @@ cd esp32c3
 uv tool run --python 3.12 --from platformio pio run
 ```
 
-**First flash** has to go through the C3's own UART0 pads. The STM32 link is
-wired to the C3's application UART, not its ROM bootloader: resetting the C3
-through the STM32 bridge shows no ROM boot banner. Use a 3.3 V USB-serial
-adapter on C3 TX (GPIO21), RX (GPIO20) and GND, and hold GPIO9 low while the
-board powers up. Check the chip isn't locked and back up the stock firmware
-before writing:
+**First flash** (done once, 2026-12-24) goes through the C3's own UART0 test
+pads; the STM32 link is on its application UART (GPIO5/GPIO3), no STM32 pin
+reaches GPIO9, and the STM32's PB11 did not reset the C3 reliably. What
+worked on this board:
+
+| C3 signal | Where | Used as |
+| --- | --- | --- |
+| U0TXD (GPIO21) | gold pad `T` by the chip (top) | adapter RX |
+| U0RXD (GPIO20) | gold pad `R` | adapter TX |
+| GPIO9 (BOOT) | package pin 15 (test point under it on the bottom) | held low during the reset (Glasgow) |
+| CHIP_EN (RST) | package pin 7 | shorted to GND by hand for the reset |
+
+The ROM banner on `T` at 115200 tells the boot mode: `boot:0xf
+(SPI_FAST_FLASH_BOOT)` is normal, `boot:0x7 (DOWNLOAD...)` is download mode.
+Secure boot and flash encryption are off (checked). Done with a Glasgow
+(`uart` + `control-gpio` holding BOOT low) and esptool on its pty with
+`--before no-reset --after no-reset`; any 3.3 V USB-serial adapter works the
+same way. Back up first:
 
 ```sh
-esptool --chip esp32c3 -p /dev/ttyUSB0 get-security-info
-esptool --chip esp32c3 -p /dev/ttyUSB0 read-flash 0 ALL c3_stock.bin
-uv tool run --python 3.12 --from platformio pio run -t upload --upload-port /dev/ttyUSB0
+esptool --chip esp32c3 -p <port> --before no-reset --after no-reset read-flash 0 ALL c3_stock.bin
+esptool --chip esp32c3 -p <port> --before no-reset --after no-reset write-flash \
+    0x0 bootloader.bin 0x8000 partitions.bin 0xf000 ota_data_initial.bin 0x20000 firmware.bin
 ```
+
+The stock SpeedyBee image is in `ref/c3_stock_backup.bin` (4 MB, sha256
+`2e79b0f4...d91313`, not in git).
 
 **After that**, update without opening anything:
 
 ```sh
-# through the STM32 USB port
-tools/puck.py --usb /dev/ttyACM1 c3-ota esp32c3/.pio/build/c3/firmware.bin
-# or over WiFi
+# over WiFi (or the dashboard's "Update C3 firmware" button)
 curl --data-binary @esp32c3/.pio/build/c3/firmware.bin http://<puck-ip>/ota
+# or through the STM32's USB port
+tools/puck.py --usb /dev/ttyACM1 c3-ota esp32c3/.pio/build/c3/firmware.bin
 ```
 
 New images are marked good after 10 s of running; a crash before that rolls
