@@ -66,7 +66,7 @@ All at the top of `puck_case.py`. The ones that matter most:
 | `FC_PARTS_BELOW/ABOVE` | 2.0 / 4.2 | FC parts under and over the board |
 | `FC_USB_Y`, `FC_USB_Z` | 0, 1.6 | FC USB-C position on its edge |
 | `MAGNET` | 17 x 7 x 5 (measured) | block magnets (4) in pockets open from inside over a 0.8 mm skin, held by crush ribs |
-| `SWITCH_CUT` | 9 x 4.2 | switch opening |
+| `SWITCH_*` | body 10.5 x 5.8, ears 20, window 6.26, knob 3 x 5 (measured) | slide switch on the inside of the -x flat, M2 into the wall pad |
 | `VENT_D` | 6.2 | vent plug thread hole |
 | `INSERT` | M3-0.5-5.7 | heat-set inserts |
 | `GROOVE_*` | 2.2 wide, 1.5 deep | O-ring groove |
@@ -74,8 +74,8 @@ All at the top of `puck_case.py`. The ones that matter most:
 ## Hardware
 
 - 4x M3 x 10 socket head (ISO 4762) + 4x M3 heat-set insert
-- 4x M2 x 6 into the FC standoffs, 2x M2 x 6 tray to ledges (self-tapping in
-  1.6 mm pilots)
+- 4x M2 x 6 into the FC standoffs, 2x M2 x 6 tray to ledges, 2x M2 x 4 switch
+  ears (self-tapping in 1.6 mm pilots)
 - 2 mm O-ring cord (about 260 mm for the groove), or a TPU gasket
 - 4 block magnets 17 x 7 x 5, pressed into their pockets from inside before the battery (no glue needed: the 0.8 mm skin under them carries the load), membrane vent plug, switch, silicone USB-C dust plug(s)
 - Optional: a small O-ring under each M3 head
@@ -91,7 +91,8 @@ bridges. Not PLA for use: a roof in summer softens it.
 - [x] Model: base, tray, lid; fit checks pass with the default components
 - [x] Magnets measured: 17 x 7 x 5 blocks
 - [x] Battery: one 18650 with welded tabs to an XT30, diagonal on the floor
-- [ ] MEASURE: cell length with tabs, XT30 pair, step-up height, HW-373 board, switch, vent
+- [x] Switch measured (slide switch with M2 ears)
+- [ ] MEASURE: cell length with tabs, XT30 pair, switch depth with lugs, step-up height, HW-373 board, switch, vent
       thread, FC underside/topside part heights, FC USB-C position
 - [ ] Cradle or strap so the cell can't shift (not modelled yet)
 - [ ] Print and fit-check; tune `cadlib` tolerances for the inserts

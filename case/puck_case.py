@@ -112,8 +112,17 @@ MAGNET_RIB_W = 1.0
 FC_PORT = False
 USB_PLUG = (13.0, 7.2)  # cable overmold + clearance, fits a silicone USB-C dust plug
 USB_PLUG_R = 3.0
-SWITCH_CUT = (9.0, 4.2)  # MEASURE: the switches bought (y x z)
-SWITCH_Y = 16.0
+# Slide switch with ears (owner, measured), screwed to the inside of the -x
+# flat, knob sliding along y through a slot. A pad thickens the wall under the
+# whole switch so the M2 ear screws get thread without raising the knob.
+SWITCH_BODY = (10.5, 5.8)  # along y, z
+SWITCH_EARS = 20.0  # overall length with both ears; ear holes 2.85 mm (M2.5 clearance): M2 socket heads, self-tapping
+SWITCH_WINDOW = 6.26  # knob travel window, along y
+SWITCH_KNOB = (3.0, 5.0)  # knob width (along y), height (out of the body)
+SWITCH_DEPTH = 8.0  # MEASURE: body + solder lugs, inward from the wall
+SWITCH_CLEAR = 0.2  # per side, around the knob's window
+SWITCH_PAD = 1.0  # extra wall under the switch
+SWITCH_Y = 10.0
 VENT_D = 6.2  # MEASURE: membrane vent thread (M6 clearance)
 VENT_Y = -16.0
 
@@ -244,7 +253,10 @@ class PuckCase(Project):
         # Switch and baro vent at -x, in the bay
         z_mid = S.floor + S.bay_h / 2
         wall_x = -(F0 + WALL / 2)
-        part -= Pos(wall_x, SWITCH_Y, z_mid) * Box(WALL + 2, *SWITCH_CUT)
+        pad_w = SWITCH_EARS + 2
+        part += Pos(-F0 + SWITCH_PAD / 2, SWITCH_Y, z_mid) * Box(SWITCH_PAD, pad_w, SWITCH_BODY[1] + 2)
+        slot = (SWITCH_WINDOW + 2 * SWITCH_CLEAR, SWITCH_KNOB[0] + 2 * SWITCH_CLEAR)
+        part -= Pos(-F0 - WALL / 2 + SWITCH_PAD / 2, SWITCH_Y, z_mid) * Box(WALL + SWITCH_PAD + 2, *slot)
         part -= Pos(wall_x, VENT_Y, z_mid) * Rot(0, 90, 0) * Cylinder(VENT_D / 2, WALL + 2)
 
         with BuildPart() as bp:
@@ -255,6 +267,12 @@ class PuckCase(Project):
             for a in TRAY_SCREW_ANGLES:
                 with Locations(polar(self._tray_screw_r, a, S.z_tray)):
                     Hole(M2_PILOT / 2, 4.0)
+            pitch = (SWITCH_BODY[0] + SWITCH_EARS) / 2  # hole centres, mid-ear
+            for side in (-1, 1):
+                at = Plane(origin=(-F0 + SWITCH_PAD, SWITCH_Y + side * pitch / 2, S.floor + S.bay_h / 2),
+                           x_dir=(0, 1, 0), z_dir=(1, 0, 0))
+                with Locations(at):
+                    Hole(M2_PILOT / 2, WALL + SWITCH_PAD - 0.4)
         return bp.part
 
     def _magnet_pocket(self) -> Part:
@@ -389,6 +407,9 @@ class PuckCase(Project):
             "step-up": self._beside_cell(
                 -(CELL_D / 2 + BAY_GAP + STEPUP[1] / 2),
                 Box(STEPUP[0], STEPUP[1], STEPUP[2], align=(Align.CENTER, Align.CENTER, Align.MIN)), S.floor),
+            "switch": box(-F0 + SWITCH_PAD, -F0 + SWITCH_PAD + SWITCH_DEPTH,
+                          SWITCH_Y - SWITCH_EARS / 2, SWITCH_Y + SWITCH_EARS / 2,
+                          S.floor + S.bay_h / 2 - SWITCH_BODY[1] / 2, S.floor + S.bay_h / 2 + SWITCH_BODY[1] / 2),
             "XT30": self._beside_cell(
                 CELL_D / 2 + BAY_GAP + XT30[1] / 2,
                 Box(XT30[0], XT30[1], XT30[2], align=(Align.CENTER, Align.CENTER, Align.MIN)), S.floor),
