@@ -38,7 +38,6 @@ HERE = Path(__file__).resolve().parent
 R0 = 40.0  # inner wall radius (round part)
 F0 = 34.0  # inner wall flats at x = +-F0
 WALL = 2.4
-FLOOR_OVER_MAGNET = 1.2  # floor left above a magnet pocket
 CHAMFER_BOTTOM = 1.0
 
 # --- Rim: O-ring cord now, a TPU gasket later --------------------------------
@@ -88,18 +87,25 @@ CELL_ANGLE = 45.0  # axis direction in plan
 CELL_OFFSET = 1.5  # axis shifted this far toward +y-x, away from the DC-DC
 BAY_GAP = 0.8  # between things lying in the bay
 
-# 5 V DC-DC step-up (Mikroprinc 600 mA module: 34 x 16.2 mm), beside the cell
-STEPUP = (34.0, 16.2, 6.0)  # along the cell, across, height incl. parts (MEASURE height)
+# 5 V DC-DC step-up (owner: 25 x 18 mm, 1.5 mm PCB), beside the cell
+STEPUP_PCB = 1.5
+STEPUP_PARTS = 4.0  # MEASURE: inductor/chip height above the PCB
+STEPUP = (25.0, 18.0, STEPUP_PCB + STEPUP_PARTS)  # along the cell, across, height
 
 # XT30 pair between the cell and the BMS, in the other triangle beside the cell
 XT30 = (16.0, 10.0, 5.2)  # mated pair: along the cell, across, height (MEASURE)
 
-# Magnets: block magnets (owner, measured), glued into pockets open from below,
-# the 17 x 7 face against the roof (strongest hold), long side tangential
+# Magnets: block magnets (owner, measured), the 17 x 7 face down, long side
+# tangential. Pockets open from inside with a thin skin underneath: the roof
+# pulls each magnet onto the skin, so the skin holds the case down (no glue
+# to fail). Crush ribs keep them from rattling, insensitive to hole tolerance.
 MAGNET = (17.0, 7.0, 5.0)  # length, width, height
 MAGNET_R = 27.0  # pocket centres from the axis
 MAGNET_ANGLES = (45, 135, 225, 315)
-MAGNET_CLEAR = 0.3  # added to length and width
+MAGNET_SKIN = 0.8  # floor under each magnet: holding force drops with distance
+MAGNET_CLEAR = 0.4  # pocket oversize on length and width; the ribs take it up
+MAGNET_RIB = 0.38  # rib height: squeeze = rib - clear / 2 = 0.18 mm per side, 0.03..0.33 over +-0.15 mm hole error
+MAGNET_RIB_W = 1.0
 
 # Openings: the BMS's USB-C (charging) is the only port through the wall; the
 # FC's USB stays inside behind the lid (set FC_PORT to open it too)
@@ -156,7 +162,7 @@ def box(x0, x1, y0, y1, z0, z1) -> Part:
 class Stack:
     """All heights and component positions, derived from the parameters."""
 
-    floor = MAGNET[2] + FLOOR_OVER_MAGNET
+    floor = MAGNET_SKIN + MAGNET[2]
     bay_h = max(CELL_D, STEPUP[2], XT30[2]) + 1.0
     z_tray = floor + bay_h  # tray underside, ledge tops
     z_tray_top = z_tray + TRAY_T
@@ -226,12 +232,9 @@ class PuckCase(Project):
         # O-ring groove in the rim's top face
         part -= Pos(0, 0, S.z_split - GROOVE_DEPTH) * extrude(band(GROOVE_D0, GROOVE_D1), GROOVE_DEPTH + 1)
 
-        # Magnet pockets from below
+        # Magnet pockets from inside, crush ribs on the walls
         for a in MAGNET_ANGLES:
-            part -= polar(MAGNET_R, a, -1) * Rot(0, 0, a + 90) * Box(
-                MAGNET[0] + MAGNET_CLEAR, MAGNET[1] + MAGNET_CLEAR, MAGNET[2] + 1,
-                align=(Align.CENTER, Align.CENTER, Align.MIN),
-            )
+            part -= polar(MAGNET_R, a, MAGNET_SKIN) * Rot(0, 0, a + 90) * self._magnet_pocket()
 
         # Ports: BMS USB-C at -x; FC USB-C at +x only if FC_PORT
         part -= self._port(-1, CHG_USB_Y, S.z_tray_top + CHG[2] + CHG_USB_Z)
@@ -253,6 +256,21 @@ class PuckCase(Project):
                 with Locations(polar(self._tray_screw_r, a, S.z_tray)):
                     Hole(M2_PILOT / 2, 4.0)
         return bp.part
+
+    def _magnet_pocket(self) -> Part:
+        """Oversize pocket minus crush ribs: two on each long side, one on
+        each short side, full depth, 45° lead-in at the top."""
+        length, width, height = MAGNET[0] + MAGNET_CLEAR, MAGNET[1] + MAGNET_CLEAR, MAGNET[2] + 0.2
+        pocket = Box(length, width, height + 1, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        ribs = []
+        for x in (-length / 4, length / 4):
+            for side in (-1, 1):
+                ribs.append(Pos(x, side * (width / 2 - MAGNET_RIB / 2), 0) * Box(MAGNET_RIB_W, MAGNET_RIB, height - MAGNET_RIB, align=(Align.CENTER, Align.CENTER, Align.MIN)))
+        for side in (-1, 1):
+            ribs.append(Pos(side * (length / 2 - MAGNET_RIB / 2), 0, 0) * Box(MAGNET_RIB, MAGNET_RIB_W, height - MAGNET_RIB, align=(Align.CENTER, Align.CENTER, Align.MIN)))
+        for r in ribs:
+            pocket -= r
+        return pocket
 
     @property
     def _tray_screw_r(self) -> float:
@@ -411,6 +429,11 @@ class PuckCase(Project):
         problems = []
         if FC_PARTS_BELOW > STANDOFF - 0.3:
             problems.append(f"FC underside parts ({FC_PARTS_BELOW}) need standoffs >= {FC_PARTS_BELOW + 0.3}")
+        squeeze = MAGNET_RIB - MAGNET_CLEAR / 2  # per side, nominal
+        for hole_error in (-0.15, 0.0, 0.15):  # printed pocket too small / right / too big, per side
+            s = squeeze - hole_error
+            if not 0.0 < s < 0.35:
+                problems.append(f"magnet crush ribs squeeze {s:.2f} mm/side with {hole_error:+.2f} mm hole error (want 0..0.35)")
         prints = {"base": self.base, "tray": self.tray, "lid": self.lid}
         comps = self.components
         for cname, comp in comps.items():
