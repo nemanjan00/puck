@@ -83,7 +83,7 @@ All at the top of `puck_case.py`. The ones that matter most:
 ## Hardware
 
 - 4x M3 x 12 socket head (ISO 4762) + 4x M3 x 6 x 5 heat-set insert (AliExpress)
-- 4x M2 x 12 through the FC's grommets into its standoffs, 2x M2 x 6 tray to ledges, 2x M2 x 4 switch
+- 4x self-tapping ~2 mm screws (for plastic) through the FC's grommets into its standoffs (used on the first build; M2 machine screws had too little thread), 2x M2 x 6 tray to ledges, 2x M2 x 4 switch
   ears (self-tapping in 1.6 mm pilots)
 - 2 mm O-ring cord (about 260 mm for the groove), or a TPU gasket
 - 4 block magnets 17 x 7 x 5, pressed into their pockets from inside before the battery (no glue needed: the 0.8 mm skin under them carries the load), membrane vent plug, switch, silicone USB-C dust plug(s)
