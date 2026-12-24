@@ -92,7 +92,7 @@ BAY_GAP = 0.8  # between things lying in the bay
 
 # 5 V DC-DC step-up (owner: 25 x 18 mm, 1.5 mm PCB), beside the cell
 STEPUP_PCB = 1.5
-STEPUP_PARTS = 4.0  # MEASURE: inductor/chip height above the PCB
+STEPUP_PARTS = 4.5  # inductor/chip height above the PCB (owner: 6 mm total)
 STEPUP = (25.0, 18.0, STEPUP_PCB + STEPUP_PARTS)  # along the cell, across, height
 
 # XT30 pair between the cell and the BMS, in the other triangle beside the cell
