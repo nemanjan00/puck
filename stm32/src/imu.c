@@ -173,7 +173,12 @@ uint16_t imu_set_rate(uint16_t hz)
 	nvic_disable_irq(NVIC_EXTI4_IRQ);
 	decim = d;
 	rate_hz = IMU_ODR_HZ / d;
+	/* Drop the partial window: leftover sums divided by the new count would
+	 * give one sample up to 5x too large */
 	acc_n = 0;
+	temp_sum = 0;
+	for (int i = 0; i < 3; i++)
+		acc_sum[i] = gyro_sum[i] = 0;
 	nvic_enable_irq(NVIC_EXTI4_IRQ);
 	return rate_hz;
 }

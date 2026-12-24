@@ -310,6 +310,13 @@ uint8_t net_wifi_mode(void)
 	return wifi_mode;
 }
 
+int net_up(void)
+{
+	if (wifi_mode == 1)
+		return 1;
+	return wifi_mode == 2 && (xEventGroupGetBits(events) & GOT_IP_BIT);
+}
+
 uint32_t net_ip(void)
 {
 	esp_netif_ip_info_t info = {0};

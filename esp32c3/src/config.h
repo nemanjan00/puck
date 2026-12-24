@@ -1,6 +1,6 @@
 #pragma once
 
-#define FW_VERSION 5
+#define FW_VERSION 6
 
 /*
  * UART to the STM32 (its UART4: PA0 TX, PA1 RX). On the F405 V4 these go to
@@ -47,3 +47,9 @@
 
 /* New firmware is marked good after running this long */
 #define OTA_CONFIRM_MS 10000
+/* A new image is confirmed only once it has also heard from the STM32 and has
+ * WiFi up (own AP, or an IP from the router); without both by this time it
+ * rolls back */
+#define OTA_VERIFY_TIMEOUT_MS 60000
+/* Consecutive receive timeouts (5 s each) before an upload is abandoned */
+#define OTA_RECV_TIMEOUTS 3

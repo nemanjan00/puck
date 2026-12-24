@@ -287,8 +287,10 @@ curl --data-binary @esp32c3/.pio/build/c3/firmware.bin http://<puck-ip>/ota
 tools/puck.py --usb /dev/ttyACM1 c3-ota esp32c3/.pio/build/c3/firmware.bin
 ```
 
-New images are marked good after 10 s of running; a crash before that rolls
-back to the previous one. Tested on the board: an image built with
+New images are marked good once they have run 10 s **and** heard from the
+STM32 **and** have WiFi up (own AP, or an IP from the router); a crash before
+that, or no link or WiFi within 60 s, rolls back to the previous one. An
+upload that stalls (3 receive timeouts of 5 s in a row) is abandoned. Tested on the board: an image built with
 `PLATFORMIO_BUILD_FLAGS=-DPUCK_CRASH_TEST` aborts 3 s after boot, and the
 bootloader went straight back to the previous slot. OTA over WiFi moves the
 830 KB image in about 7 s.

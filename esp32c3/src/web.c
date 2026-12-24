@@ -94,10 +94,12 @@ static esp_err_t ota_post(httpd_req_t *req)
 
 	static uint8_t buf[2048];
 	uint32_t off = 0;
+	int timeouts = 0;
 	while (off < req->content_len) {
 		int n = httpd_req_recv(req, (char *)buf, sizeof(buf));
-		if (n == HTTPD_SOCK_ERR_TIMEOUT)
+		if (n == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < OTA_RECV_TIMEOUTS)
 			continue;
+		timeouts = 0;
 		if (n <= 0 || ota_write(off, buf, (size_t)n) != ESP_OK) {
 			ota_abort();
 			return httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "write failed");
