@@ -52,6 +52,7 @@
 #define PUCK_CMD_REBOOT 0x83
 #define PUCK_CMD_ESP_BRIDGE 0x84
 #define PUCK_CMD_ESP_EN 0x85
+#define PUCK_CMD_PROBE_C3 0x86 /* debug: which STM32 pins see the C3 (reply: LOG text) */
 
 /* ---- host -> C3 ---- */
 #define PUCK_CMD_C3_PING 0xC0

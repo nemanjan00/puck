@@ -206,6 +206,115 @@ void usb_on_control_line(int dtr, int rts)
 	c3_enable(!(rts && !dtr));
 }
 
+/* ---- C3 wiring probe ---- */
+
+/*
+ * Pins left alone: USB, SWD, SPI1/IMU, I2C1/baro, USART6/GPS, C3 EN, LED, VBAT.
+ * Everything else becomes an input with pull-down while the C3 is switched
+ * off and on: a pin wired to a C3 pin that is pulled up or driven at boot
+ * reads 0 with the C3 off and 1 (or toggles) with it on.
+ */
+static const uint32_t probe_ports[3] = {GPIOA, GPIOB, GPIOC};
+static const uint16_t probe_skip[3] = {
+	(1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 11) | (1 << 12) | (1 << 13) | (1 << 14),
+	(1 << 8) | (1 << 9) | (1 << 11),
+	(1 << 0) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 13),
+};
+
+static void emit_log(const char *text)
+{
+	emit(PUCK_MSG_LOG, text, (uint16_t)strlen(text));
+}
+
+static void probe_c3(void)
+{
+	uint32_t moder[3], pupdr[3];
+	uint16_t off[3], on[3], toggles[3][16];
+	memset(toggles, 0, sizeof(toggles));
+
+	for (int p = 0; p < 3; p++) {
+		uint32_t port = probe_ports[p];
+		moder[p] = GPIO_MODER(port);
+		pupdr[p] = GPIO_PUPDR(port);
+		uint16_t pins = (uint16_t)~probe_skip[p];
+		gpio_mode_setup(port, GPIO_MODE_INPUT, GPIO_PUPD_PULLDOWN, pins);
+	}
+
+	c3_enable(0);
+	for (int i = 0; i < 4; i++) {
+		iwdg_reset();
+		delay_ms(50);
+	}
+	for (int p = 0; p < 3; p++)
+		off[p] = (uint16_t)gpio_port_read(probe_ports[p]);
+
+	c3_enable(1);
+	uint16_t last[3];
+	for (int p = 0; p < 3; p++)
+		last[p] = (uint16_t)gpio_port_read(probe_ports[p]);
+	/* 2.5 s covers the ROM banner and the app bringing its UART up */
+	uint32_t start = time_us32();
+	while (time_us32() - start < 2500000) {
+		iwdg_reset();
+		for (int p = 0; p < 3; p++) {
+			uint16_t now = (uint16_t)gpio_port_read(probe_ports[p]);
+			uint16_t changed = (uint16_t)((now ^ last[p]) & ~probe_skip[p]);
+			for (int b = 0; b < 16; b++)
+				if ((changed & (1 << b)) && toggles[p][b] < 0xFFFF)
+					toggles[p][b]++;
+			last[p] = now;
+		}
+	}
+	for (int p = 0; p < 3; p++)
+		on[p] = (uint16_t)gpio_port_read(probe_ports[p]);
+
+	for (int p = 0; p < 3; p++) {
+		GPIO_PUPDR(probe_ports[p]) = pupdr[p];
+		GPIO_MODER(probe_ports[p]) = moder[p];
+	}
+
+	char line[96];
+	for (int p = 0; p < 3; p++) {
+		for (int b = 0; b < 16; b++) {
+			if (probe_skip[p] & (1 << b))
+				continue;
+			int o = !!(off[p] & (1 << b)), n = !!(on[p] & (1 << b));
+			if (o == n && !toggles[p][b])
+				continue;
+			int len = 0;
+			const char *name = "ABC";
+			line[len++] = 'P';
+			line[len++] = name[p];
+			if (b >= 10)
+				line[len++] = (char)('0' + b / 10);
+			line[len++] = (char)('0' + b % 10);
+			const char *mid = ": off ";
+			for (const char *c = mid; *c; c++)
+				line[len++] = *c;
+			line[len++] = (char)('0' + o);
+			const char *mid2 = " on ";
+			for (const char *c = mid2; *c; c++)
+				line[len++] = *c;
+			line[len++] = (char)('0' + n);
+			const char *mid3 = " edges ";
+			for (const char *c = mid3; *c; c++)
+				line[len++] = *c;
+			uint16_t t = toggles[p][b];
+			char digits[6];
+			int d = 0;
+			do {
+				digits[d++] = (char)('0' + t % 10);
+				t /= 10;
+			} while (t);
+			while (d)
+				line[len++] = digits[--d];
+			line[len] = 0;
+			emit_log(line);
+		}
+	}
+	emit_log("probe done");
+}
+
 /* ---- commands ---- */
 
 static void handle_command(const uint8_t *frame, size_t total)
@@ -247,6 +356,9 @@ static void handle_command(const uint8_t *frame, size_t total)
 		bridge_enter(baud);
 		break;
 	}
+	case PUCK_CMD_PROBE_C3:
+		probe_c3();
+		break;
 	case PUCK_CMD_ESP_EN:
 		if (len >= 1 && p[0] == 2) {
 			c3_enable(0);
