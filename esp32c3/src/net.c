@@ -1,4 +1,5 @@
 #include "net.h"
+#include "gpsd.h"
 
 #include <string.h>
 
@@ -246,6 +247,7 @@ void net_broadcast(const uint8_t *frame, size_t len)
 		xSemaphoreGive(udp_lock);
 	}
 	web_queue(frame, len);
+	gpsd_feed(frame, len);
 }
 
 void net_init(void)

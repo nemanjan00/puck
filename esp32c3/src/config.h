@@ -1,6 +1,6 @@
 #pragma once
 
-#define FW_VERSION 6
+#define FW_VERSION 7
 
 /*
  * UART to the STM32 (its UART4: PA0 TX, PA1 RX). On the F405 V4 these go to
@@ -46,6 +46,10 @@
 #define WS_IMU_DIV 4
 
 /* New firmware is marked good after running this long */
+/* gpsd-compatible server (dlcr_rdf "GPSD Server", cgps, ...) */
+#define GPSD_PORT 2947
+#define GPSD_MAX_CLIENTS 4
+
 #define OTA_CONFIRM_MS 10000
 /* A new image is confirmed only once it has also heard from the STM32 and has
  * WiFi up (own AP, or an IP from the router); without both by this time it

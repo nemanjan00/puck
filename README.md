@@ -38,7 +38,7 @@ ArduPilot are not used.
 | Dashboard | Served by the puck; also through the laptop USB bridge. |
 | Case | First print assembled and closed, everything works inside (WiFi through the lid about -60 to -75 dBm). Next print: base with a 3 mm taller battery bay. |
 | Soak test | First overnight run 2026-12-24 (`tools/soak.py`). |
-| CR-8 integration | Open: how its DF software takes vehicle position and heading is still to be found out. |
+| CR-8 integration | The puck serves gpsd (TCP 2947), which dlcr_rdf's Mapping tab reads. Next: bearings on its map, heading fusion. |
 
 ## Build
 
@@ -384,9 +384,25 @@ WebSocket) rather than with `tools/puck.py` while it runs.
 
 ### Dragon Labs CR-8
 
-The CR-8 takes external 10 MHz and 1PPS references (3.3 V CMOS). How its DF
-software takes vehicle position and heading is still open; the bridge will
-output whatever it needs (NMEA, gpsd or its API).
+The CR-8 takes external 10 MHz and 1PPS references (3.3 V CMOS). Its DF
+application (`dlcr_rdf`, Mapping tab) reads position from a **gpsd server**,
+and the puck is one: enter the puck's address and port 2947 under
+"GPSD Server". Anything else that speaks gpsd works the same way:
+
+```sh
+gpspipe -w <puck-ip>:2947      # or: cgps <puck-ip>:2947
+```
+
+The C3 serves gpsd's JSON protocol on TCP 2947 (up to 4 clients): `VERSION`
+on connect, `?WATCH`, `?POLL`, `?DEVICES`, `?VERSION`; `TPV` from every
+NAV-PVT (10 Hz: position, altitudes, speed, `track` = course over ground,
+velocities, accuracies), `SKY` from NAV-SAT (1 Hz, gpsd PRN numbering).
+Without a fix, TPV carries `mode` 1 and no position, as gpsd does.
+
+dlcr_rdf 0.6.0's gpsd client crashes on such a no-fix TPV (it reads `lat`
+unconditionally); a fix, plus reading `track` as heading while moving, is in
+a local git repo of the host tools, to send upstream. Bearings on the map
+(vehicle heading + array azimuth) are the next step.
 
 ## Troubleshooting
 

@@ -25,6 +25,7 @@
 #include "ota.h"
 #include "puck_proto.h"
 #include "web.h"
+#include "gpsd.h"
 
 static const char *TAG = "puck";
 
@@ -190,6 +191,7 @@ void app_main(void)
 	link_init();
 	net_init();
 	web_init();
+	gpsd_init();
 	ota_confirm_later();
 	xTaskCreate(status_task, "status", 3072, NULL, 5, NULL);
 	ESP_LOGI(TAG, "puck c3 fw %d up", FW_VERSION);
