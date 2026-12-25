@@ -4,10 +4,12 @@
  *
  * Speaks the subset of the gpsd protocol clients use: VERSION on connect,
  * ?WATCH (answers DEVICES + WATCH, then streams), ?POLL, ?VERSION, ?DEVICES.
- * TPV comes from every NAV-PVT (10 Hz), SKY from NAV-SAT (1 Hz).
+ * TPV comes from every NAV-PVT (10 Hz), SKY from NAV-SAT (1 Hz), ATT from
+ * the STM32's gyro + GNSS heading (10 Hz).
  */
 #include "gpsd.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -172,9 +174,39 @@ static void on_nav_sat(const uint8_t *b, size_t len)
 	send_watchers(sky, (size_t)n);
 }
 
+static const char *ATT_SOURCES[] = {"none", "gnss", "gyro"};
+
+/* gpsd ATT: heading (omitted until there is one), pitch, roll, rot (deg/min);
+ * puck_* fields are ours (gpsd clients ignore unknown keys) */
+static void on_att(const puck_att_t *a)
+{
+	static uint8_t div;
+	if (div++ % 2)
+		return; /* 20 Hz in, 10 Hz out */
+	char att[320];
+	int n = snprintf(att, sizeof(att), "{\"class\":\"ATT\",\"device\":\"" DEVICE "\"");
+	if (a->source != PUCK_ATT_NONE && !isnan(a->heading_deg))
+		n += snprintf(att + n, sizeof(att) - n, ",\"heading\":%.2f,\"puck_heading_acc\":%.2f", a->heading_deg,
+			      a->heading_acc_deg);
+	n += snprintf(att + n, sizeof(att) - n,
+		      ",\"pitch\":%.2f,\"roll\":%.2f,\"rot\":%.1f,\"puck_source\":\"%s\",\"puck_stationary\":%s,"
+		      "\"puck_gyro_bias\":%.4f,\"puck_t_us\":%llu}\r\n",
+		      a->pitch_deg, a->roll_deg, a->yaw_rate_dps * 60.0f,
+		      ATT_SOURCES[a->source < 3 ? a->source : 0], a->stationary ? "true" : "false", a->gyro_bias_dps,
+		      (unsigned long long)a->t_us);
+	if (n < (int)sizeof(att))
+		send_watchers(att, (size_t)n);
+}
+
 void gpsd_feed(const uint8_t *frame, size_t len)
 {
 	/* A5 5A | len | type | seq | puck_ubx_hdr_t | UBX payload | crc */
+	if (lock && frame[4] == PUCK_MSG_ATT && len >= 6 + sizeof(puck_att_t) + 2) {
+		puck_att_t a;
+		memcpy(&a, frame + 6, sizeof(a));
+		on_att(&a);
+		return;
+	}
 	const size_t hdr = 6 + sizeof(puck_ubx_hdr_t);
 	if (!lock || len < hdr + 2 || frame[4] != PUCK_MSG_UBX)
 		return;

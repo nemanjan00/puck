@@ -87,6 +87,7 @@ keeps its own timestamp.
 | Type | Message | Rate | Content |
 | --- | --- | --- | --- |
 | 0x01 | IMU | 200 Hz (configurable) | Mean of 1 kHz samples: gyro rad/s, accel m/s², temperature, timestamp of last sample, window length |
+| 0x0A | ATT | 20 Hz | Vehicle heading (gyro + GNSS), its accuracy and source, pitch, roll, turn rate, gyro bias, standing still |
 | 0x02 | UBX | 10 Hz NAV-PVT, 1 Hz NAV-SAT, plus anything else enabled | Raw u-blox message with the arrival time of its first byte |
 | 0x03 | PPS | 1 Hz | Timestamp of the PPS edge (needs the PPS wire) |
 | 0x04 | STATUS | 1 Hz | Health flags, counters, battery, reset cause, last fault, watchdog step |
@@ -356,7 +357,7 @@ change, or the puck going offline (on battery, that time is the runtime).
 
 The C3 serves a dashboard at `http://<puck-ip>/`:
 
-- **Telemetry tiles:** speed, course (compass), attitude, GNSS satellites and
+- **Telemetry tiles:** speed, heading (compass: gyro + GNSS, or GNSS course), attitude, GNSS satellites and
   fix, position accuracy, yaw rate, altitude (GNSS, or barometric without a
   fix), battery, link rate.
 - **Satellites:** sky plot (north up, horizon at the edge; filled = used in
@@ -399,10 +400,29 @@ NAV-PVT (10 Hz: position, altitudes, speed, `track` = course over ground,
 velocities, accuracies), `SKY` from NAV-SAT (1 Hz, gpsd PRN numbering).
 Without a fix, TPV carries `mode` 1 and no position, as gpsd does.
 
+**Heading.** The STM32 computes the vehicle heading itself (`stm32/src/heading.c`)
+and sends it as ATT, which the C3 serves as gpsd `ATT` (`heading`, plus
+`puck_heading_acc`, `puck_source`, `puck_stationary`):
+
+- the gyro's rate about the vertical (taken from the accelerometer, so the
+  roof's slope and the puck's rotation on it don't matter) carries the
+  heading through turns and stops
+- GNSS course corrects it while moving above 2 m/s, faster the better its
+  `headAcc`; the first course starts it (until then `heading` is absent)
+- standing still (GNSS speed ~0 and a quiet IMU for 1 s) freezes the heading
+  and learns the gyro bias (20 s time constant)
+- "up" follows the accelerometer only while nothing but gravity acts on it,
+  so centripetal acceleration in turns doesn't bend it
+
+Checked on the host with simulated drives: a 90° turn on gyro alone lands
+within 0.3°, 10 minutes parked with a 0.5°/s gyro bias holds the heading,
+a 10° tilt changes nothing. Not yet checked on a real drive.
+
 dlcr_rdf 0.6.0's gpsd client crashes on such a no-fix TPV (it reads `lat`
 unconditionally); a fix, plus reading `track` as heading while moving, is in
-a local git repo of the host tools, to send upstream. Bearings on the map
-(vehicle heading + array azimuth) are the next step.
+a local git repo of the host tools, to send upstream, together with bearing
+lines on the Mapping tab (heading from ATT, else `track`, + mount offset +
+array azimuth; live line green, history translucent orange, fading).
 
 ## Troubleshooting
 

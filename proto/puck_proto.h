@@ -39,6 +39,7 @@
 #define PUCK_MSG_ACK 0x07
 #define PUCK_MSG_BARO 0x08
 #define PUCK_MSG_MAG 0x09
+#define PUCK_MSG_ATT 0x0A
 
 /* ---- C3 -> host ---- */
 #define PUCK_MSG_C3_STATUS 0x40
@@ -132,6 +133,27 @@ typedef struct {
 	float field_ut[3];
 	uint8_t overflow; /* reading clipped at +-8 G */
 } puck_mag_t;
+
+/*
+ * Vehicle heading from gyro + GNSS (20 Hz). The gyro's rate about the
+ * vertical (from the accelerometer) carries the heading; GNSS course corrects
+ * it while moving; the gyro bias is learned whenever the vehicle stands still.
+ * The puck's rotation on the roof does not matter, only its tilt.
+ */
+#define PUCK_ATT_NONE 0 /* no GNSS course seen yet: heading is NAN */
+#define PUCK_ATT_GNSS 1 /* corrected by GNSS course within the last 2 s */
+#define PUCK_ATT_GYRO 2 /* carried by the gyro since the last GNSS course */
+typedef struct {
+	uint64_t t_us;
+	float heading_deg;     /* true, clockwise from north, 0-360; NAN when source is NONE */
+	float heading_acc_deg; /* estimated 1-sigma */
+	float pitch_deg;       /* board frame: nose (the FC's arrow) up + */
+	float roll_deg;        /* board frame: right side down + */
+	float yaw_rate_dps;    /* heading rate, turning right + */
+	float gyro_bias_dps;   /* learned bias about the vertical */
+	uint8_t source;        /* PUCK_ATT_* */
+	uint8_t stationary;    /* 1 while the vehicle stands still (heading frozen, bias learning) */
+} puck_att_t;
 
 typedef struct {
 	uint64_t t_us;

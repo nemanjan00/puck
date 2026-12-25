@@ -20,7 +20,8 @@ import zlib
 SYNC = b"\xa5\x5a"
 UDP_PORT = 4210
 
-MSG_IMU, MSG_UBX, MSG_PPS, MSG_STATUS, MSG_TIMESYNC, MSG_LOG, MSG_ACK, MSG_BARO, MSG_MAG = range(1, 10)
+MSG_IMU, MSG_UBX, MSG_PPS, MSG_STATUS, MSG_TIMESYNC, MSG_LOG, MSG_ACK, MSG_BARO, MSG_MAG, MSG_ATT = range(1, 11)
+ATT_SOURCES = ("none", "gnss", "gyro")
 MSG_C3_STATUS, MSG_C3_ACK, MSG_C3_LOG = 0x40, 0x41, 0x42
 CMD_TIMESYNC, CMD_IMU_RATE, CMD_GPS_UBX, CMD_REBOOT, CMD_ESP_BRIDGE, CMD_ESP_EN = range(0x80, 0x86)
 CMD_STM_BEGIN, CMD_STM_DATA, CMD_STM_END = range(0x86, 0x89)
@@ -156,6 +157,10 @@ def describe(t, p):
         d["reset"] = f"{d['reset']:#x}"
         d["fault_pc"] = f"{d['fault_pc']:#x}"
         return "STATUS " + " ".join(f"{k}={v}" for k, v in d.items())
+    if t == MSG_ATT:
+        ts, hdg, acc, pitch, roll, rate, bias, src, still = struct.unpack("<Q6fBB", p)
+        return (f"ATT t={ts} heading={hdg:.2f}±{acc:.2f} src={ATT_SOURCES[src] if src < 3 else src} "
+                f"still={still} pitch={pitch:+.1f} roll={roll:+.1f} rate={rate:+.2f}dps bias={bias:+.4f}dps")
     if t == MSG_TIMESYNC:
         h, d = struct.unpack("<QQ", p)
         return f"TIMESYNC host={h} dev={d}"

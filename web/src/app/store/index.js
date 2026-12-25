@@ -16,6 +16,8 @@ const store = state({
 	imuTime: 0,
 	baro: null,
 	mag: null,
+	att: null,
+	attTime: 0,
 	pvt: null,
 	sky: null,
 	skyTime: 0,

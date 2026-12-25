@@ -27,6 +27,7 @@
 #include "board.h"
 #include "clock.h"
 #include "gps.h"
+#include "heading.h"
 #include "i2c.h"
 #include "imu.h"
 #include "layout.h"
@@ -166,6 +167,8 @@ static void on_ubx(uint64_t t_us, uint8_t cls, uint8_t id, const uint8_t *payloa
 	static uint8_t buf[sizeof(puck_ubx_hdr_t) + 1000];
 	if (len > sizeof(buf) - sizeof(puck_ubx_hdr_t))
 		return;
+	if (cls == 0x01 && id == 0x07)
+		heading_pvt(t_us, payload, len);
 	puck_ubx_hdr_t h = {.t_us = t_us, .cls = cls, .id = id};
 	memcpy(buf, &h, sizeof(h));
 	memcpy(buf + sizeof(h), payload, len);
@@ -581,6 +584,7 @@ int main(void)
 	gps_init(on_ubx);
 
 	uint32_t last_status = time_us32();
+	uint32_t last_att = last_status;
 
 	iwdg_set_period_ms(500);
 	iwdg_start();
@@ -606,8 +610,16 @@ int main(void)
 
 		checkpoint(5);
 		puck_imu_t s;
-		while (imu_pop(&s))
+		while (imu_pop(&s)) {
+			heading_imu(&s);
 			emit(PUCK_MSG_IMU, &s, sizeof(s));
+		}
+		if (time_us32() - last_att >= 1000000 / ATT_HZ) {
+			last_att = time_us32();
+			puck_att_t att;
+			heading_get(&att);
+			emit(PUCK_MSG_ATT, &att, sizeof(att));
+		}
 
 		checkpoint(6);
 		puck_baro_t b;

@@ -10,6 +10,8 @@ const widgets = require("../widgets");
 const fixed = widgets.fixed;
 
 const GNSS_STALE_MS = 2000;
+const ATT_STALE_MS = 2000;
+const ATT_SOURCE_NAMES = { gnss: "gyro + GNSS", gyro: "gyro only" };
 const DEG = 180 / Math.PI;
 const COMPASS_TICKS = Array.from({ length: 36 }).map((_, i) => i * 10);
 const CARDINALS = [["N", 0], ["E", 90], ["S", 180], ["W", 270]];
@@ -47,10 +49,29 @@ const tile = (options) => {
 		el("div", { class: "tile-sub" }, options.sub || ""));
 };
 
+/*
+ * Vehicle heading: the puck's gyro + GNSS heading when it has one, else the
+ * GNSS course; null without either.
+ */
+const vehicleHeading = () => {
+	const att = store.att;
+	if(att && att.heading !== null && store.now - store.attTime < ATT_STALE_MS) {
+		const parked = att.stationary ? ", parked" : "";
+		return {
+			value: att.heading,
+			sub: "± " + fixed(att.headingAcc, 1, "°") + " · " + ATT_SOURCE_NAMES[att.source] + parked
+		};
+	}
+	if(hasFix()) {
+		return { value: store.pvt.heading, sub: "± " + fixed(store.pvt.headAcc, 1, "°") + " · GNSS course" };
+	}
+	return null;
+};
+
 const compass = () => {
-	const heading = () => (hasFix() ? store.pvt.heading : 0);
-	return el("div", { class: () => "tile instrument " + (hasFix() ? "" : "dim") },
-		el("div", { class: "tile-label" }, "Course"),
+	const heading = () => (vehicleHeading() ? vehicleHeading().value : 0);
+	return el("div", { class: () => "tile instrument " + (vehicleHeading() ? "" : "dim") },
+		el("div", { class: "tile-label" }, "Heading"),
 		el("svg", { viewBox: "-60 -60 120 120", class: "dial" },
 			el("g", { transform: () => "rotate(" + (-heading()) + ")" },
 				el("circle", { r: 54, class: "dial-ring" }),
@@ -69,12 +90,12 @@ const compass = () => {
 					}, c[0]);
 				})),
 			el("path", { d: "M0 -50 L7 -36 L-7 -36 Z", class: "dial-pointer" }),
-			el("text", { class: "dial-readout", y: 8 }, () => (hasFix() ? fixed(heading(), 0) + "°" : "—"))),
+			el("text", { class: "dial-readout", y: 8 }, () => (vehicleHeading() ? fixed(heading(), 0) + "°" : "—"))),
 		el("div", { class: "tile-sub" }, () => {
-			if(!hasFix()) {
-				return "needs a fix and motion";
+			if(!vehicleHeading()) {
+				return "needs a fix and a first drive";
 			}
-			return "± " + fixed(store.pvt.headAcc, 1, "°");
+			return vehicleHeading().sub;
 		}));
 };
 

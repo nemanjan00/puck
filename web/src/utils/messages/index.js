@@ -222,6 +222,26 @@ decoders[types.MAG] = (payload) => {
 	};
 };
 
+const ATT_SOURCES = ["none", "gnss", "gyro"];
+
+/* Vehicle heading from the STM32's gyro + GNSS filter (puck_att_t) */
+decoders[types.ATT] = (payload) => {
+	const dv = view(payload);
+	const source = ATT_SOURCES[dv.getUint8(32)] || "none";
+	return {
+		kind: "att",
+		t: u64(dv, 0),
+		heading: source === "none" ? null : dv.getFloat32(8, true),
+		headingAcc: source === "none" ? null : dv.getFloat32(12, true),
+		pitch: dv.getFloat32(16, true),
+		roll: dv.getFloat32(20, true),
+		yawRate: dv.getFloat32(24, true),
+		gyroBias: dv.getFloat32(28, true),
+		source: source,
+		stationary: dv.getUint8(33) !== 0
+	};
+};
+
 decoders[types.C3_STATUS] = (payload) => {
 	const dv = view(payload);
 	const ip = dv.getUint32(32, true);

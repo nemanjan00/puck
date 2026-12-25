@@ -92,6 +92,33 @@ describe("messages", () => {
 		expect(mag.overflow).toBe(true);
 	});
 
+	test("decodes ATT", () => {
+		const frame = frameOf(protocol.types.ATT, (dv) => {
+			dv.setBigUint64(0, 9n, true);
+			dv.setFloat32(8, 271.5, true);
+			dv.setFloat32(12, 1.25, true);
+			dv.setFloat32(16, -2, true);
+			dv.setFloat32(20, 3, true);
+			dv.setFloat32(24, 12, true);
+			dv.setFloat32(28, 0.05, true);
+			dv.setUint8(32, 2);
+			dv.setUint8(33, 1);
+		}, 34);
+		const att = messages.decode(frame);
+		expect(att).toMatchObject({ kind: "att", heading: 271.5, headingAcc: 1.25, source: "gyro", stationary: true });
+		expect(att.yawRate).toBeCloseTo(12);
+	});
+
+	test("decodes ATT without a heading yet", () => {
+		const frame = frameOf(protocol.types.ATT, (dv) => {
+			dv.setFloat32(8, NaN, true);
+			dv.setUint8(32, 0);
+		}, 34);
+		const att = messages.decode(frame);
+		expect(att.heading).toBe(null);
+		expect(att.source).toBe("none");
+	});
+
 	test("decodes a WiFi scan", () => {
 		const ssid = new TextEncoder().encode("home");
 		const payload = new Uint8Array([1, 0xC4, 6, 3, ssid.length, ...ssid]);

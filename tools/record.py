@@ -20,6 +20,7 @@ can always be exported again with a newer exporter.
   <name>_baro.csv      pressure, temperature, pressure altitude
   <name>_mag.csv       compass, chip axes, µT
   <name>_sat.csv       NAV-SAT, one row per satellite per second
+  <name>_att.csv       heading (gyro + GNSS), source, pitch, roll, 20 Hz
   <name>_status.csv    STM32 health once a second
   <name>_timesync.csv  laptop send/receive time against device time
 
@@ -157,8 +158,10 @@ class Window:
     def reset(self):
         self.n = 0
         self.accel = [0.0, 0.0, 0.0]
+        heading = getattr(self, "heading", None)
         self.yaw_rate = 0.0
         self.mag = None
+        self.heading = heading  # the latest ATT stays valid across points
 
     def add_imu(self, accel, gyro):
         self.n += 1
@@ -203,6 +206,14 @@ def export(path):
             win.mag = (x, y, z)
             w.row("mag", ["t_us", "x_ut", "y_ut", "z_ut", "strength_ut", "overflow"],
                   [t_us, f"{x:.2f}", f"{y:.2f}", f"{z:.2f}", f"{math.sqrt(x * x + y * y + z * z):.2f}", ovl])
+        elif t == puck.MSG_ATT:
+            t_us, hdg, acc, pitch, roll, rate, bias, src, still = struct.unpack("<Q6fBB", p)
+            win.heading = (hdg, acc, puck.ATT_SOURCES[src] if src < 3 else src) if src else None
+            w.row("att", ["t_us", "heading_deg", "heading_acc_deg", "source", "stationary", "pitch_deg", "roll_deg",
+                          "yaw_rate_dps", "gyro_bias_dps"],
+                  [t_us, "" if src == 0 else f"{hdg:.2f}", "" if src == 0 else f"{acc:.2f}",
+                   puck.ATT_SOURCES[src] if src < 3 else src, still, f"{pitch:.2f}", f"{roll:.2f}", f"{rate:.3f}",
+                   f"{bias:.4f}"])
         elif t == puck.MSG_TIMESYNC:
             sent_ns, dev_us = struct.unpack("<QQ", p)
             if not 0 < host_ns - sent_ns < 5_000_000_000:
@@ -266,6 +277,10 @@ def trkpt(v, utc, t_us, baro, win):
     if att:
         ext += [f"<puck:pitch>{att[0]:.2f}</puck:pitch>", f"<puck:roll>{att[1]:.2f}</puck:roll>",
                 f"<puck:yawrate>{att[2]:.3f}</puck:yawrate>"]
+    if win.heading:
+        ext += [f"<puck:heading>{win.heading[0]:.2f}</puck:heading>",
+                f"<puck:headingacc>{win.heading[1]:.2f}</puck:headingacc>",
+                f"<puck:headingsrc>{win.heading[2]}</puck:headingsrc>"]
     if win.mag:
         ext += [f"<puck:mag>{win.mag[0]:.2f} {win.mag[1]:.2f} {win.mag[2]:.2f}</puck:mag>"]
     fix = {2: "2d", 3: "3d", 4: "3d"}[v["fix"]]

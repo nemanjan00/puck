@@ -99,6 +99,10 @@ const createLink = () => {
 		mag: (message) => {
 			store.mag = message;
 		},
+		att: (message) => {
+			store.att = message;
+			store.attTime = Date.now();
+		},
 		ubx: (message) => {
 			if(message.pvt) {
 				store.pvt = message.pvt;

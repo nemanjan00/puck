@@ -6,7 +6,10 @@
 
 #include <libopencm3/stm32/gpio.h>
 
-#define FW_VERSION 6
+#define FW_VERSION 7
+
+/* Heading/attitude output rate */
+#define ATT_HZ 20
 
 /* Status LED, active low */
 #define LED_PORT GPIOC
