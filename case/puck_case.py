@@ -163,6 +163,10 @@ PEG_ANGLES = (0, 180)
 PEG_D = 2.5
 PEG_H = 2.0
 PEG_IN = 4.5  # peg centre from the wall
+# The ledges reach LEDGE_DEPTH - 2 in from the wall; under a peg that has to
+# cover the whole peg (a 4 mm ledge left 1.75 mm of it in the air, and the
+# printed pegs broke off)
+PEG_LEDGE_DEPTH = PEG_IN + PEG_D / 2 + 2 + 0.75
 PEG_CLEAR = 0.25
 TRAY_SCREW_ANGLES = (90, 270)  # M2 into pilots in these ledges
 TRAY_CLEAR = 0.4  # tray outline inside the rim opening
@@ -270,7 +274,7 @@ class PuckCase(Project):
 
         # Ledges for the tray, 45° underneath; pegs locate the tray on two of them
         for a in LEDGE_ANGLES:
-            part += self._ledge(a)
+            part += self._ledge(a, PEG_LEDGE_DEPTH if a in PEG_ANGLES else LEDGE_DEPTH)
         for a in PEG_ANGLES:
             r_wall = F0 if abs(math.cos(math.radians(a))) > 0.99 else R0
             part += polar(r_wall - PEG_IN, a, S.z_tray) * Cylinder(
@@ -336,11 +340,10 @@ class PuckCase(Project):
     def _tray_screw_r(self) -> float:
         return R0 - LEDGE_DEPTH / 2 - 0.5
 
-    def _ledge(self, angle: float) -> Part:
+    def _ledge(self, angle: float, d: float = LEDGE_DEPTH) -> Part:
         """Gusset against the wall: flat top at the tray's underside, 2 mm
         straight, then a 45° underside back to the wall (no supports)."""
         width = LEDGE_W
-        d = LEDGE_DEPTH
         section = Polygon((0, 0), (-d, 0), (-d, -2), (0, -2 - d), align=None)  # x inward, y = z
         block = extrude(Plane.XZ * section, width / 2, both=True)
         r_wall = F0 if abs(math.cos(math.radians(angle))) > 0.99 else R0
@@ -572,6 +575,13 @@ class PuckCase(Project):
             v = (column & self.base).volume
             if v > 0.01:
                 problems.append(f"{name} can't be lowered in past the rim or bosses ({v:.2f} mm³)")
+        # Pegs stand on the ledge over their whole footprint, nothing in the air
+        for a in PEG_ANGLES:
+            r_wall = F0 if abs(math.cos(math.radians(a))) > 0.99 else R0
+            foot = polar(r_wall - PEG_IN, a, S.z_tray - 0.5) * Cylinder(
+                PEG_D / 2, 0.5, align=(Align.CENTER, Align.CENTER, Align.MIN))
+            if (foot & self.base).volume < foot.volume * 0.99:
+                problems.append(f"peg at {a}° overhangs its ledge")
         if problems:
             raise CheckFailed("; ".join(problems))
         bb = self.base.bounding_box()
