@@ -68,17 +68,18 @@ static esp_err_t index_get(httpd_req_t *req)
 
 static esp_err_t status_get(httpd_req_t *req)
 {
-	char buf[384];
+	char buf[512];
 	uint32_t ip = net_ip();
 	snprintf(buf, sizeof(buf),
 		"{\"fw\":%d,\"uptime_s\":%lld,\"wifi_mode\":%d,\"ip\":\"%d.%d.%d.%d\",\"rssi\":%d,"
 		"\"clients\":%d,\"link_rx_frames\":%lu,\"link_rx_errors\":%lu,\"udp_tx\":%lu,"
 		"\"udp_drops\":%lu,\"udp_rx\":%lu,\"ws_drops\":%lu,\"gpsd_clients\":%d,\"gpsd_drops\":%lu,"
-		"\"free_heap\":%lu}",
+		"\"wifi_disconnects\":%lu,\"wifi_last_reason\":%d,\"reset_reason\":%d,\"free_heap\":%lu}",
 		FW_VERSION, esp_timer_get_time() / 1000000, net_wifi_mode(), (int)(ip & 0xFF), (int)((ip >> 8) & 0xFF),
 		(int)((ip >> 16) & 0xFF), (int)(ip >> 24), net_rssi(), net_clients(), (unsigned long)link_rx_frames(),
 		(unsigned long)link_rx_errors(), (unsigned long)net_udp_tx(), (unsigned long)net_udp_drops(),
 		(unsigned long)net_udp_rx(), (unsigned long)drops, gpsd_clients(), (unsigned long)gpsd_drops(),
+		(unsigned long)net_disconnects(), net_last_disc_reason(), (int)esp_reset_reason(),
 		(unsigned long)esp_get_free_heap_size());
 	httpd_resp_set_type(req, "application/json");
 	httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");

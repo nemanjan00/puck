@@ -111,7 +111,10 @@ def main():
             c3 = c3_status(args.host)
             if c3 and prev_c3:
                 if c3["uptime_s"] < prev_c3["uptime_s"]:
-                    event(f"C3 restarted (fw {c3['fw']})")
+                    event(f"C3 restarted (fw {c3['fw']}, reset reason {c3.get('reset_reason', '?')})")
+                elif c3.get("wifi_disconnects", 0) > prev_c3.get("wifi_disconnects", 0):
+                    event(f"C3 WiFi dropped {c3['wifi_disconnects'] - prev_c3.get('wifi_disconnects', 0)}x, "
+                          f"last reason {c3['wifi_last_reason']}")
                 elif c3["free_heap"] < prev_c3["free_heap"] - 8192:
                     event(f"C3 free heap {prev_c3['free_heap']} -> {c3['free_heap']}")
             if c3:

@@ -1,6 +1,6 @@
 #pragma once
 
-#define FW_VERSION 9
+#define FW_VERSION 10
 
 /*
  * UART to the STM32 (its UART4: PA0 TX, PA1 RX). On the F405 V4 these go to
@@ -15,6 +15,8 @@
 #define AP_PASS "puckpuck"
 #define AP_CHANNEL 6
 #define STA_TIMEOUT_MS 15000
+/* Client mode: restart when the network stays gone this long */
+#define STA_LOST_RESTART_S 120
 
 /* A UDP client is dropped after this long without sending us anything */
 #define CLIENT_TIMEOUT_MS 5000

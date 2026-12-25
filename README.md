@@ -442,6 +442,15 @@ array azimuth; live line green, history translucent orange, fading).
 - **WebSocket CRC errors on the dashboard** came from sends that timed out
   part way on a weak link (fixed in C3 fw 5: such a client is closed and
   reconnects). `ws_drops` in `/status` counts them.
+- **Puck gone from the network, STM32 still powered:** on 2026-12-25 the
+  C3 went silent after a few minutes of weak signal (RSSI -85) and stayed
+  silent for an hour until a power cycle. Since C3 fw 10 it heals itself:
+  client mode restarts after `STA_LOST_RESTART_S` (120 s) without an IP,
+  and a hung task panics and reboots (task watchdog). `/status` reports
+  `wifi_disconnects`, `wifi_last_reason` (`wifi_err_reason_t`, e.g. 200
+  beacon timeout, 201 AP not found) and `reset_reason` (`esp_reset_reason_t`:
+  1 power-on, 3 software, 4 panic, 6 task watchdog, 9 brownout); `soak.py`
+  logs each drop and restart.
 
 ## Layout
 

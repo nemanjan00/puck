@@ -37,6 +37,9 @@ static EventGroupHandle_t events;
 static esp_netif_t *netif_sta, *netif_ap;
 static uint8_t wifi_mode;
 static uint32_t udp_tx, udp_drops, udp_rx;
+static uint32_t disconnects;
+static uint8_t last_disc_reason;
+static int64_t ip_lost_us;
 
 void handle_c3_command(const uint8_t *frame, size_t len, int from_link);
 
@@ -45,12 +48,36 @@ static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *da
 	if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
 		esp_wifi_connect();
 	} else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+		wifi_event_sta_disconnected_t *e = data;
+		if (xEventGroupGetBits(events) & GOT_IP_BIT) {
+			disconnects++;
+			ip_lost_us = esp_timer_get_time();
+		}
+		last_disc_reason = e->reason;
+		ESP_LOGW(TAG, "disconnected, reason %d", e->reason);
 		xEventGroupClearBits(events, GOT_IP_BIT);
 		esp_wifi_connect();
 	} else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
 		ip_event_got_ip_t *e = data;
 		ESP_LOGI(TAG, "got ip " IPSTR, IP2STR(&e->ip_info.ip));
 		xEventGroupSetBits(events, GOT_IP_BIT);
+	}
+}
+
+/*
+ * Every 10 s in client mode: if the network has been gone for
+ * STA_LOST_RESTART_S despite the reconnect loop, restart (the STM32 keeps
+ * running; a reboot also retries, then falls back to the AP).
+ */
+static void sta_watchdog(void *arg)
+{
+	if (wifi_mode != 2 || (xEventGroupGetBits(events) & GOT_IP_BIT))
+		return;
+	if (!ip_lost_us)
+		ip_lost_us = esp_timer_get_time();
+	if (esp_timer_get_time() - ip_lost_us > STA_LOST_RESTART_S * 1000000LL) {
+		ESP_LOGE(TAG, "no network for %d s (last reason %d): restarting", STA_LOST_RESTART_S, last_disc_reason);
+		esp_restart();
 	}
 }
 
@@ -137,6 +164,13 @@ static void wifi_start(void)
 	/* Power save adds 100+ ms of latency on received packets */
 	esp_wifi_set_ps(WIFI_PS_NONE);
 	esp_wifi_set_max_tx_power(wifi_mode == 2 ? WIFI_TX_POWER_STA_QDBM : WIFI_TX_POWER_AP_QDBM);
+
+	if (wifi_mode == 2) {
+		static esp_timer_handle_t t;
+		const esp_timer_create_args_t args = {.callback = sta_watchdog, .name = "sta_wd"};
+		esp_timer_create(&args, &t);
+		esp_timer_start_periodic(t, 10000000ULL);
+	}
 }
 
 static void udp_task(void *arg)
@@ -310,6 +344,16 @@ size_t net_scan(uint8_t *out, size_t max)
 uint8_t net_wifi_mode(void)
 {
 	return wifi_mode;
+}
+
+uint32_t net_disconnects(void)
+{
+	return disconnects;
+}
+
+uint8_t net_last_disc_reason(void)
+{
+	return last_disc_reason;
 }
 
 int net_up(void)

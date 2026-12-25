@@ -14,6 +14,9 @@ void net_handle_input(const uint8_t *data, size_t len);
 uint8_t net_wifi_mode(void);
 /* 1 when the AP is up, or the client has an IP */
 int net_up(void);
+/* Times the client lost its IP, and the last disconnect reason (wifi_err_reason_t) */
+uint32_t net_disconnects(void);
+uint8_t net_last_disc_reason(void);
 uint32_t net_ip(void);
 int8_t net_rssi(void);
 uint8_t net_clients(void);
